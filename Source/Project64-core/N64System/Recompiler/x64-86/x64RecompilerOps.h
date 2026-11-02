@@ -242,16 +242,39 @@ private:
     CX64RecompilerOps & operator=(const CX64RecompilerOps &) = delete;
 
     bool LW_KnownAddress(const asmjit::x86::Gp & Reg, uint32_t VAddr, bool ResultSigned);
+    void LW_PhysicalAddressCall(const asmjit::x86::Gp & Reg, uint32_t PAddr, bool ResultSigned);
     void SW_KnownAddress(uint32_t VAddr, const asmjit::x86::Gp * ValueReg, uint32_t ValueConst);
     void SH_KnownAddress(uint32_t VAddr, const asmjit::x86::Gp * ValueReg, uint32_t ValueConst);
     void SB_KnownAddress(uint32_t VAddr, const asmjit::x86::Gp * ValueReg, uint32_t ValueConst);
+    void LH_KnownAddress(const asmjit::x86::Gp & Reg, uint32_t VAddr, bool SignExtend);
+    void LB_KnownAddress(const asmjit::x86::Gp & Reg, uint32_t VAddr, bool SignExtend);
     void CompileLoadMemoryValue(asmjit::x86::Gp & AddressReg, const asmjit::x86::Gp & ValueReg, const asmjit::x86::Gp & ValueRegHi, uint8_t ValueSize, bool SignExtend);
     void CompileStoreMemoryValue(asmjit::x86::Gp AddressReg, const asmjit::x86::Gp & ValueReg, const asmjit::x86::Gp & ValueRegHi, uint64_t Value, uint8_t ValueSize);
-    asmjit::x86::Gp BaseOffsetAddress(bool UseBaseRegister);
+    asmjit::x86::Gp BaseOffsetAddress();
+    void StoreWordPartial(bool Left);
+    void LoadWordPartial(bool Left);
     void ResetMemoryStack(void);
     void ExitCodeBlock(void);
+    void OverflowDelaySlot(bool TestTimer);
     void UpdateSyncCPU(CRegInfo & RegSet, uint32_t Cycles);
     void CompileCop1Test();
+    void COP1_S_Arithmetic(uint32_t InstId, bool UseFt = true);
+    void COP1_D_Arithmetic(uint32_t InstId, bool UseFt = true, bool SingleResult = false);
+    void COP1_Compare(bool Double);
+    enum ExactFpuOp
+    {
+        ExactFpuOp_Neg,
+        ExactFpuOp_Abs,
+        ExactFpuOp_CvtD,
+    };
+    void COP1_S_ExactOp(ExactFpuOp Op);
+    void CompileFpuEnterMxcsr(const asmjit::x86::Gp & FcsrPtr, const asmjit::x86::Gp & PtrReg, const asmjit::x86::Gp & TempReg, int32_t RoundingMode = -1);
+    void COP1_ToInteger(int32_t RoundingMode, bool DoubleInput, bool LongResult);
+    void COP1_L_ToFloat(bool Double);
+    void COP1_D_ExactOp(bool Negate);
+    void COP1_Move();
+    void CompileFpuLeaveMxcsr(const asmjit::x86::Gp & PtrReg);
+    void CompileSetFpuException(const asmjit::x86::Gp & FcsrPtr, const asmjit::x86::Gp & Flags, const asmjit::x86::Gp & Temp, asmjit::Label & Unimplemented, asmjit::Label & Exception);
 
     CRecompiler *& m_Recompiler;
     CN64Rom & m_Rom;

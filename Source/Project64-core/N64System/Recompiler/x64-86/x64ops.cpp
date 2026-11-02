@@ -183,6 +183,24 @@ void CX64Ops::JmpLabel(const char * LabelName, asmjit::Label & JumpLabel)
     jmp(JumpLabel);
 }
 
+void CX64Ops::JlLabel(const char * LabelName, asmjit::Label & JumpLabel)
+{
+    if (g_DebugSettings.recordRecompilerAsm)
+    {
+        AddLabelSymbol(JumpLabel, LabelName);
+    }
+    jl(JumpLabel);
+}
+
+void CX64Ops::JgeLabel(const char * LabelName, asmjit::Label & JumpLabel)
+{
+    if (g_DebugSettings.recordRecompilerAsm)
+    {
+        AddLabelSymbol(JumpLabel, LabelName);
+    }
+    jge(JumpLabel);
+}
+
 void CX64Ops::JleLabel(const char * LabelName, asmjit::Label & JumpLabel)
 {
     if (g_DebugSettings.recordRecompilerAsm)
@@ -199,6 +217,42 @@ void CX64Ops::JgLabel(const char * LabelName, asmjit::Label & JumpLabel)
         AddLabelSymbol(JumpLabel, LabelName);
     }
     jg(JumpLabel);
+}
+
+void CX64Ops::JaLabel(const char * LabelName, asmjit::Label & JumpLabel)
+{
+    if (g_DebugSettings.recordRecompilerAsm)
+    {
+        AddLabelSymbol(JumpLabel, LabelName);
+    }
+    ja(JumpLabel);
+}
+
+void CX64Ops::JaeLabel(const char * LabelName, asmjit::Label & JumpLabel)
+{
+    if (g_DebugSettings.recordRecompilerAsm)
+    {
+        AddLabelSymbol(JumpLabel, LabelName);
+    }
+    jae(JumpLabel);
+}
+
+void CX64Ops::JpLabel(const char * LabelName, asmjit::Label & JumpLabel)
+{
+    if (g_DebugSettings.recordRecompilerAsm)
+    {
+        AddLabelSymbol(JumpLabel, LabelName);
+    }
+    jp(JumpLabel);
+}
+
+void CX64Ops::JbLabel(const char * LabelName, asmjit::Label & JumpLabel)
+{
+    if (g_DebugSettings.recordRecompilerAsm)
+    {
+        AddLabelSymbol(JumpLabel, LabelName);
+    }
+    jb(JumpLabel);
 }
 
 void CX64Ops::CmpConstToVariable(void * Variable, const char * VariableName, uint32_t Const)
@@ -306,6 +360,84 @@ void CX64Ops::MoveVariable64ToX64reg(const asmjit::x86::Gp & Reg, void * Variabl
     }
 }
 
+void CX64Ops::MovByteToAddress(uintptr_t Address, const asmjit::x86::Gp & Src)
+{
+    if (asmjit::Support::isUInt32(Address))
+    {
+        mov(asmjit::x86::byte_ptr(Address), Src.r8Lo());
+    }
+    else
+    {
+        mov(asmjit::x86::r11, Address);
+        mov(asmjit::x86::byte_ptr(asmjit::x86::r11), Src.r8Lo());
+    }
+}
+
+void CX64Ops::MovByteToAddress(uintptr_t Address, uint8_t Value)
+{
+    if (asmjit::Support::isUInt32(Address))
+    {
+        mov(asmjit::x86::byte_ptr(Address), Value);
+    }
+    else
+    {
+        mov(asmjit::x86::r11, Address);
+        mov(asmjit::x86::byte_ptr(asmjit::x86::r11), Value);
+    }
+}
+
+void CX64Ops::MovWordToAddress(uintptr_t Address, const asmjit::x86::Gp & Src)
+{
+    if (asmjit::Support::isUInt32(Address))
+    {
+        mov(asmjit::x86::word_ptr(Address), Src.r16());
+    }
+    else
+    {
+        mov(asmjit::x86::r11, Address);
+        mov(asmjit::x86::word_ptr(asmjit::x86::r11), Src.r16());
+    }
+}
+
+void CX64Ops::MovWordToAddress(uintptr_t Address, uint16_t Value)
+{
+    if (asmjit::Support::isUInt32(Address))
+    {
+        mov(asmjit::x86::word_ptr(Address), Value);
+    }
+    else
+    {
+        mov(asmjit::x86::r11, Address);
+        mov(asmjit::x86::word_ptr(asmjit::x86::r11), Value);
+    }
+}
+
+void CX64Ops::MovDwordToAddress(uintptr_t Address, const asmjit::x86::Gp & Src)
+{
+    if (asmjit::Support::isUInt32(Address))
+    {
+        mov(asmjit::x86::dword_ptr(Address), Src.r32());
+    }
+    else
+    {
+        mov(asmjit::x86::r11, Address);
+        mov(asmjit::x86::dword_ptr(asmjit::x86::r11), Src.r32());
+    }
+}
+
+void CX64Ops::MovDwordToAddress(uintptr_t Address, uint32_t Value)
+{
+    if (asmjit::Support::isUInt32(Address))
+    {
+        mov(asmjit::x86::dword_ptr(Address), Value);
+    }
+    else
+    {
+        mov(asmjit::x86::r11, Address);
+        mov(asmjit::x86::dword_ptr(asmjit::x86::r11), Value);
+    }
+}
+
 void CX64Ops::MovDwordToVariable(void * Variable, const char * VariableName, const asmjit::x86::Gp & Src)
 {
     AddNumberSymbol((uintptr_t)Variable, VariableName);
@@ -338,6 +470,20 @@ void CX64Ops::MovQwordToVariable(void * Variable, const char * VariableName, con
     {
         mov(asmjit::x86::r11, (uintptr_t)Variable);
         mov(asmjit::x86::qword_ptr(asmjit::x86::r11), Src.r64());
+    }
+}
+
+void CX64Ops::MoveConstByteToVariable(void * Variable, const char * VariableName, uint8_t Const)
+{
+    AddNumberSymbol((uintptr_t)Variable, VariableName);
+    if (asmjit::Support::isUInt32((uintptr_t)Variable))
+    {
+        mov(asmjit::x86::byte_ptr_abs((uintptr_t)Variable), Const);
+    }
+    else
+    {
+        mov(asmjit::x86::r11, (uintptr_t)Variable);
+        mov(asmjit::x86::byte_ptr(asmjit::x86::r11), Const);
     }
 }
 
@@ -439,6 +585,20 @@ void CX64Ops::OrVariableToX64reg(const asmjit::x86::Gp & Reg, void * Variable, c
     }
 }
 
+void CX64Ops::OrVariable64ToX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName)
+{
+    AddNumberSymbol((uintptr_t)Variable, VariableName);
+    if (asmjit::Support::isUInt32((uintptr_t)Variable))
+    {
+        or_(Reg.r64(), asmjit::x86::qword_ptr_abs((uintptr_t)Variable));
+    }
+    else
+    {
+        mov(asmjit::x86::r11, (uintptr_t)Variable);
+        or_(Reg.r64(), asmjit::x86::qword_ptr(asmjit::x86::r11));
+    }
+}
+
 void CX64Ops::XorVariableToX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName)
 {
     AddNumberSymbol((uintptr_t)Variable, VariableName);
@@ -449,6 +609,20 @@ void CX64Ops::XorVariableToX64reg(const asmjit::x86::Gp & Reg, void * Variable, 
     else
     {
         g_Notify->BreakPoint(__FILE__, __LINE__);
+    }
+}
+
+void CX64Ops::XorVariable64ToX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName)
+{
+    AddNumberSymbol((uintptr_t)Variable, VariableName);
+    if (asmjit::Support::isUInt32((uintptr_t)Variable))
+    {
+        xor_(Reg.r64(), asmjit::x86::qword_ptr_abs((uintptr_t)Variable));
+    }
+    else
+    {
+        mov(asmjit::x86::r11, (uintptr_t)Variable);
+        xor_(Reg.r64(), asmjit::x86::qword_ptr(asmjit::x86::r11));
     }
 }
 
@@ -587,9 +761,9 @@ void CX64Ops::X64BreakPoint(const char * FileName, int32_t LineNumber)
 
     MoveConstToX64reg(asmjit::x86::rcx, reinterpret_cast<uintptr_t>(FileName), FileName);
     mov(asmjit::x86::edx, LineNumber);
-    sub(asmjit::x86::rsp, 32);
+    sub(asmjit::x86::rsp, 40); // 15 pushes, extra 8 keeps rsp 16 byte aligned
     CallFunc(reinterpret_cast<uintptr_t>(&CX64Ops::BreakPointNotification), "BreakPointNotification");
-    add(asmjit::x86::rsp, 32);
+    add(asmjit::x86::rsp, 40);
 
     pop(asmjit::x86::r15);
     pop(asmjit::x86::r14);

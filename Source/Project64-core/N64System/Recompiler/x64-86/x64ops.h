@@ -19,8 +19,14 @@ public:
     void JeLabel(const char * LabelName, asmjit::Label & JumpLabel);
     void JneLabel(const char * LabelName, asmjit::Label & JumpLabel);
     void JmpLabel(const char * LabelName, asmjit::Label & JumpLabel);
+    void JlLabel(const char * LabelName, asmjit::Label & JumpLabel);
+    void JgeLabel(const char * LabelName, asmjit::Label & JumpLabel);
     void JleLabel(const char * LabelName, asmjit::Label & JumpLabel);
     void JgLabel(const char * LabelName, asmjit::Label & JumpLabel);
+    void JaLabel(const char * LabelName, asmjit::Label & JumpLabel);
+    void JaeLabel(const char * LabelName, asmjit::Label & JumpLabel);
+    void JpLabel(const char * LabelName, asmjit::Label & JumpLabel);
+    void JbLabel(const char * LabelName, asmjit::Label & JumpLabel);
     void CmpConstToVariable(void * Variable, const char * VariableName, uint32_t Const);
     void CmpRegToVariable(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
     void MoveConstToVariable(void * Variable, const char * VariableName, uint32_t Const);
@@ -32,6 +38,13 @@ public:
     void MoveVariable32SignExtendToX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
     void MovDwordToVariable(void * Variable, const char * VariableName, const asmjit::x86::Gp & Src);
     void MovQwordToVariable(void * Variable, const char * VariableName, const asmjit::x86::Gp & Src);
+    void MoveConstByteToVariable(void * Variable, const char * VariableName, uint8_t Const);
+    void MovByteToAddress(uintptr_t Address, const asmjit::x86::Gp & Src);
+    void MovByteToAddress(uintptr_t Address, uint8_t Value);
+    void MovWordToAddress(uintptr_t Address, const asmjit::x86::Gp & Src);
+    void MovWordToAddress(uintptr_t Address, uint16_t Value);
+    void MovDwordToAddress(uintptr_t Address, const asmjit::x86::Gp & Src);
+    void MovDwordToAddress(uintptr_t Address, uint32_t Value);
     void AddDwordFromVariable(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
     void SubVariableFromX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
     void SubConstFromVariable(uint32_t Const, void * Variable, const char * VariableName);
@@ -39,7 +52,9 @@ public:
     void AndVariableToX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
     void AndVariable64ToX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
     void OrVariableToX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
+    void OrVariable64ToX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
     void XorVariableToX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
+    void XorVariable64ToX64reg(const asmjit::x86::Gp & Reg, void * Variable, const char * VariableName);
     void TestVariable(void * Variable, const char * VariableName, uint32_t Const);
     void EnterPrimarySection();
     void EnterSecondarySection();
