@@ -549,6 +549,12 @@ void CRegisters::Reset(bool bPostPif, CMipsMemoryVM & MMU)
     m_System.m_TLB.COP0StatusChanged();
 }
 
+bool CRegisters::Cop0Usable() const
+{
+    bool KernelMode = STATUS_REGISTER.PrivilegeMode == PrivilegeMode_Kernel || STATUS_REGISTER.ExceptionLevel || STATUS_REGISTER.ErrorLevel;
+    return KernelMode || STATUS_REGISTER.CU0;
+}
+
 uint64_t CRegisters::Cop0_MF(COP0Reg Reg)
 {
     if (g_LogSettings.logCp0reads && Reg <= COP0Reg_31)
@@ -585,11 +591,15 @@ void CRegisters::Cop0_MT(COP0Reg Reg, uint64_t Value)
     case COP0Reg_EPC:
     case COP0Reg_WatchLo:
     case COP0Reg_WatchHi:
-    case COP0Reg_TagLo:
-    case COP0Reg_TagHi:
     case COP0Reg_ErrEPC:
     case COP0Reg_31:
         m_CP0[Reg] = Value;
+        break;
+    case COP0Reg_TagLo:
+        m_CP0[Reg] = Value & 0xFFFFFFFF;
+        break;
+    case COP0Reg_TagHi:
+        // Ignore - Always 0
         break;
     case COP0Reg_Index:
         m_CP0[Reg] = Value & 0x8000003F;
@@ -617,7 +627,7 @@ void CRegisters::Cop0_MT(COP0Reg Reg, uint64_t Value)
         break;
     case COP0Reg_Count:
         m_SystemTimer.UpdateTimers();
-        m_CP0[Reg] = Value;
+        m_CP0[Reg] = Value & 0xFFFFFFFF;
         m_SystemTimer.UpdateCompareTimer();
         break;
     case COP0Reg_EntryHi:
@@ -625,7 +635,7 @@ void CRegisters::Cop0_MT(COP0Reg Reg, uint64_t Value)
         break;
     case COP0Reg_Compare:
         m_SystemTimer.UpdateTimers();
-        m_CP0[Reg] = Value;
+        m_CP0[Reg] = Value & 0xFFFFFFFF;
         CAUSE_REGISTER.PendingInterrupts &= ~CAUSE_IP7;
         m_SystemTimer.UpdateCompareTimer();
         break;
@@ -636,18 +646,24 @@ void CRegisters::Cop0_MT(COP0Reg Reg, uint64_t Value)
         if (FRBitChanged)
         {
             FixFpuLocations();
+            if (m_System.m_Recomp != nullptr)
+            {
+                m_SystemEvents.QueueEvent(SysEvent_ResetRecompilerCode);
+            }
         }
         m_System.m_TLB.COP0StatusChanged();
         CheckInterrupts();
         break;
     }
     case COP0Reg_Cause:
-        m_CP0[Reg] &= 0xFFFFCFF;
-        if ((Value & 0x300) != 0 && g_DebugSettings.haveDebugger)
-        {
-            g_Notify->DisplayError("Set IP0 or IP1");
-        }
+    {
+        COP0Cause NewCause;
+        NewCause.Value = Value;
+        CAUSE_REGISTER.PendingInterrupts &= ~(CAUSE_IP0 | CAUSE_IP1);
+        CAUSE_REGISTER.PendingInterrupts |= NewCause.PendingInterrupts & (CAUSE_IP0 | CAUSE_IP1);
+        CheckInterrupts();
         break;
+    }
     case COP0Reg_PRId:
         // Read only
         break;
@@ -728,14 +744,7 @@ void CRegisters::CheckInterrupts()
         CAUSE_REGISTER.PendingInterrupts &= ~CAUSE_IP2;
     }
     MI_INTR_REG = MI_INTR_REG_Value;
-    COP0Status STATUS_REGISTER_Value = STATUS_REGISTER;
-
-    if (STATUS_REGISTER_Value.InterruptEnable == 0 || STATUS_REGISTER_Value.ExceptionLevel != 0 || STATUS_REGISTER_Value.ErrorLevel != 0)
-    {
-        return;
-    }
-
-    if ((STATUS_REGISTER_Value.Value & CAUSE_REGISTER.Value & 0xFF00) != 0)
+    if (InterruptPending())
     {
         if (m_FirstInterupt)
         {
@@ -769,6 +778,15 @@ void CRegisters::FixFpuLocations()
         m_FPR_S_L[i] = STATUS_REGISTER.FR == 0 ? &m_FPR[i & ~1].F[0] : &m_FPR[i].F[0];
         m_FPR_D[i] = STATUS_REGISTER.FR == 0 ? &m_FPR[i & ~1].D : &m_FPR[i].D;
     }
+}
+
+bool CRegisters::InterruptPending() const
+{
+    if (STATUS_REGISTER.InterruptEnable == 0 || STATUS_REGISTER.ExceptionLevel != 0 || STATUS_REGISTER.ErrorLevel != 0)
+    {
+        return false;
+    }
+    return (STATUS_REGISTER.Value & CAUSE_REGISTER.Value & 0xFF00) != 0;
 }
 
 bool CRegisters::DoIntrException()
@@ -837,6 +855,7 @@ void CRegisters::TriggerException(uint32_t ExceptionCode, uint32_t Coprocessor)
     CAUSE_REGISTER.BranchDelay = m_System.m_PipelineStage == PIPELINE_STAGE_JUMP || m_System.m_PipelineStage == PIPELINE_STAGE_PERMLOOP_DELAY_DONE;
     EPC_REGISTER = (int64_t)((int32_t)m_PROGRAM_COUNTER - (CAUSE_REGISTER.BranchDelay ? 4 : 0));
     STATUS_REGISTER.ExceptionLevel = 1;
+    m_System.m_TLB.COP0StatusChanged();
     m_System.m_PipelineStage = PIPELINE_STAGE_JUMP;
     m_System.m_JumpToLocation = 0xFFFFFFFF80000180;
 }

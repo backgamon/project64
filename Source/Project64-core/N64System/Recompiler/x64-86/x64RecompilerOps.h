@@ -251,10 +251,11 @@ private:
     void CompileLoadMemoryValue(asmjit::x86::Gp & AddressReg, const asmjit::x86::Gp & ValueReg, const asmjit::x86::Gp & ValueRegHi, uint8_t ValueSize, bool SignExtend);
     void CompileStoreMemoryValue(asmjit::x86::Gp AddressReg, const asmjit::x86::Gp & ValueReg, const asmjit::x86::Gp & ValueRegHi, uint64_t Value, uint8_t ValueSize);
     asmjit::x86::Gp BaseOffsetAddress();
+    void CompileOr();
     void StoreWordPartial(bool Left);
     void LoadWordPartial(bool Left);
     void ResetMemoryStack(void);
-    void ExitCodeBlock(void);
+    void ExitCodeBlock(uint32_t TargetPC = (uint32_t)-1);
     void OverflowDelaySlot(bool TestTimer);
     void UpdateSyncCPU(CRegInfo & RegSet, uint32_t Cycles);
     void CompileCop1Test();
@@ -274,6 +275,16 @@ private:
     void COP1_D_ExactOp(bool Negate);
     void COP1_Move();
     void CompileFpuLeaveMxcsr(const asmjit::x86::Gp & PtrReg);
+    enum FprAccess
+    {
+        FprAccess_S,
+        FprAccess_S_L,
+        FprAccess_D,
+        FprAccess_UW,
+        FprAccess_UDW,
+    };
+    void * FprAddress(FprAccess Access, uint32_t Reg) const;
+    std::string FprName(FprAccess Access, uint32_t Reg) const;
     void CompileSetFpuException(const asmjit::x86::Gp & FcsrPtr, const asmjit::x86::Gp & Flags, const asmjit::x86::Gp & Temp, asmjit::Label & Unimplemented, asmjit::Label & Exception);
 
     CRecompiler *& m_Recompiler;
@@ -291,6 +302,7 @@ private:
 
     static uint32_t m_TempValue32;
     static uint64_t m_TempValue64;
+    static bool m_TempMemoryUnused;
 };
 
 typedef CX64RecompilerOps CRecompilerOps;
