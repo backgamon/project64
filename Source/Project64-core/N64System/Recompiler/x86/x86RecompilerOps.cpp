@@ -81,6 +81,14 @@ void CX86RecompilerOps::x86CompilerBreakPoint()
     }
 }
 
+void CX86RecompilerOps::x86TestInterruptPending()
+{
+    if (g_Reg->InterruptPending())
+    {
+        g_System->m_TestTimer = true;
+    }
+}
+
 void CX86RecompilerOps::x86BreakPointDelaySlot()
 {
     g_System->m_OpCodes.ExecuteOps(g_GameSettings.countPerOp);
@@ -3347,10 +3355,6 @@ void CX86RecompilerOps::LW_KnownAddress(const asmjit::x86::Gp & Reg, uint32_t VA
                 case 0x04040010: m_Assembler.MoveVariableToX86reg(Reg, &g_Reg->SP_STATUS_REG, "SP_STATUS_REG"); break;
                 case 0x04040014: m_Assembler.MoveVariableToX86reg(Reg, &g_Reg->SP_DMA_FULL_REG, "SP_DMA_FULL_REG"); break;
                 case 0x04040018: m_Assembler.MoveVariableToX86reg(Reg, &g_Reg->SP_DMA_BUSY_REG, "SP_DMA_BUSY_REG"); break;
-                case 0x0404001C:
-                    m_Assembler.MoveVariableToX86reg(Reg, &g_Reg->SP_SEMAPHORE_REG, "SP_SEMAPHORE_REG");
-                    m_Assembler.MoveConstToVariable(&g_Reg->SP_SEMAPHORE_REG, "SP_SEMAPHORE_REG", 1);
-                    break;
                 case 0x04080000: m_Assembler.MoveVariableToX86reg(Reg, &g_Reg->SP_PC_REG, "SP_PC_REG"); break;
                 default:
                     m_RegWorkingSet.BeforeCallDirect();
@@ -4571,6 +4575,7 @@ void CX86RecompilerOps::SPECIAL_JR()
         R4300iOpcode DelaySlot;
         if (g_MMU->MemoryValue32((uint32_t)(m_CompilePC + 4), DelaySlot.Value) && R4300iInstruction(m_CompilePC, m_Opcode.Value).DelaySlotEffectsCompare(DelaySlot.Value))
         {
+            UpdateCounters(m_RegWorkingSet, true, true);
             CompileExit(m_CompilePC, (uint32_t)-1, m_RegWorkingSet, ExitReason_CheckPCAlignment, true, nullptr);
         }
         else
@@ -4677,6 +4682,7 @@ void CX86RecompilerOps::SPECIAL_JALR()
         if (g_MMU->MemoryValue32((uint32_t)(m_CompilePC + 4), DelaySlot.Value) &&
             R4300iInstruction(m_CompilePC, m_Opcode.Value).DelaySlotEffectsCompare(DelaySlot.Value))
         {
+            UpdateCounters(m_RegWorkingSet, true, true);
             CompileExit(m_CompilePC, (uint32_t)-1, m_RegWorkingSet, ExitReason_CheckPCAlignment, true, nullptr);
         }
         else
@@ -7513,6 +7519,7 @@ void CX86RecompilerOps::COP0_MT()
     m_Assembler.push(m_Opcode.rd);
     m_Assembler.CallThis((uint32_t)g_Reg, AddressOf(&CRegisters::Cop0_MT), "CRegisters::Cop0_MT", 16);
     m_RegWorkingSet.AfterCallDirect();
+    CompileTestInterruptPending();
 }
 
 void CX86RecompilerOps::COP0_DMT()
@@ -7552,6 +7559,7 @@ void CX86RecompilerOps::COP0_DMT()
     m_Assembler.push(m_Opcode.rd);
     m_Assembler.CallThis((uint32_t)g_Reg, AddressOf(&CRegisters::Cop0_MT), "CRegisters::Cop0_MT", 16);
     m_RegWorkingSet.AfterCallDirect();
+    CompileTestInterruptPending();
 }
 
 // COP0 CO functions
@@ -9557,6 +9565,21 @@ void CX86RecompilerOps::CompileSystemCheck(uint32_t TargetPC, const CRegInfo & R
     m_Assembler.bind(Jump);
 }
 
+void CX86RecompilerOps::CompileTestInterruptPending()
+{
+    if (m_PipelineStage != PIPELINE_STAGE_NORMAL)
+    {
+        return;
+    }
+    m_RegWorkingSet.BeforeCallDirect();
+    m_Assembler.CallFunc((uint32_t)x86TestInterruptPending, "x86TestInterruptPending");
+    m_RegWorkingSet.AfterCallDirect();
+    m_Assembler.CompConstByteToVariable(&g_System->m_TestTimer, "System->m_TestTimer", 0);
+    m_RegWorkingSet.SetBlockCycleCount(m_RegWorkingSet.GetBlockCycleCount() + g_GameSettings.countPerOp);
+    CompileExit(m_CompilePC, m_CompilePC + 4, m_RegWorkingSet, ExitReason_TestTimer, false, &CX86Ops::JneLabel);
+    m_RegWorkingSet.SetBlockCycleCount(m_RegWorkingSet.GetBlockCycleCount() - g_GameSettings.countPerOp);
+}
+
 void CX86RecompilerOps::CompileExecuteBP(void)
 {
     bool bDelay = m_PipelineStage == PIPELINE_STAGE_JUMP || m_PipelineStage == PIPELINE_STAGE_DELAY_SLOT;
@@ -9606,12 +9629,16 @@ void CX86RecompilerOps::OverflowDelaySlot(bool TestTimer)
     {
         m_Assembler.MoveVariableToX86reg(asmjit::x86::ecx, &g_System->m_JumpToLocation, "System::m_JumpToLocation");
         m_Assembler.MoveX86regToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", asmjit::x86::ecx);
+        m_Assembler.MoveVariableToX86reg(asmjit::x86::ecx, ((uint8_t *)&g_System->m_JumpToLocation) + 4, "System::m_JumpToLocation + 4");
+        m_Assembler.MoveX86regToVariable(((uint8_t *)&m_Reg.m_PROGRAM_COUNTER) + 4, "PROGRAM_COUNTER + 4", asmjit::x86::ecx);
         m_Assembler.MoveVariableToX86reg(asmjit::x86::ecx, &g_System->m_JumpDelayLocation, "System::JumpDelayLocation");
         m_Assembler.MoveX86regToVariable(&g_System->m_JumpToLocation, "System::m_JumpToLocation", asmjit::x86::ecx);
+        m_Assembler.MoveVariableToX86reg(asmjit::x86::ecx, ((uint8_t *)&g_System->m_JumpDelayLocation) + 4, "System::JumpDelayLocation + 4");
+        m_Assembler.MoveX86regToVariable(((uint8_t *)&g_System->m_JumpToLocation) + 4, "System::m_JumpToLocation + 4", asmjit::x86::ecx);
     }
     else
     {
-        m_Assembler.MoveConstToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", m_CompilePC + 4);
+        m_Assembler.MoveConst64ToVariable(&m_Reg.m_PROGRAM_COUNTER, "PROGRAM_COUNTER", (int32_t)(m_CompilePC + 4));
     }
     m_Assembler.MoveConstToVariable(&g_System->m_PipelineStage, "System->m_PipelineStage", PIPELINE_STAGE_JUMP);
     if (g_SyncSystem)
@@ -9683,7 +9710,7 @@ void CX86RecompilerOps::CompileExit(uint32_t JumpPC, uint32_t TargetPC, CRegInfo
     if (TargetPC != (uint32_t)-1)
     {
         m_Assembler.MoveConstToVariable(&g_Reg->m_PROGRAM_COUNTER, "PROGRAM_COUNTER", TargetPC);
-        UpdateCounters(ExitRegSet, TargetPC <= JumpPC && JumpPC != (uint32_t)-1, reason == ExitReason_Normal);
+        UpdateCounters(ExitRegSet, reason == ExitReason_TestTimer || (TargetPC <= JumpPC && JumpPC != (uint32_t)-1), reason == ExitReason_Normal || reason == ExitReason_TestTimer);
     }
     else
     {
@@ -9877,6 +9904,12 @@ void CX86RecompilerOps::CompileExit(uint32_t JumpPC, uint32_t TargetPC, CRegInfo
             ExitRegSet.SetBlockCycleCount(0);
             UpdateCounters(ExitRegSet, false, false, false);
         }
+        ExitCodeBlock();
+        break;
+    case ExitReason_TestTimer:
+        m_Assembler.MoveConstByteToVariable(&g_System->m_TestTimer, "System->m_TestTimer", false);
+        ExitRegSet.SetBlockCycleCount(0);
+        CompileSystemCheck((uint32_t)-1, ExitRegSet);
         ExitCodeBlock();
         break;
     default:
@@ -10884,6 +10917,7 @@ void CX86RecompilerOps::SW_Const(uint32_t Value, uint32_t VAddr)
             case 0x04040004:
             case 0x04040008:
             case 0x0404000C:
+            case 0x0404001C:
                 m_RegWorkingSet.BeforeCallDirect();
                 m_Assembler.push(0xFFFFFFFF);
                 m_Assembler.push(Value);
@@ -10900,7 +10934,6 @@ void CX86RecompilerOps::SW_Const(uint32_t Value, uint32_t VAddr)
                 m_Assembler.CallThis((uint32_t)g_MMU, AddressOf(&CMipsMemoryVM::SW_PhysicalAddress), "CMipsMemoryVM::SW_PhysicalAddress", 12);
                 m_RegWorkingSet.AfterCallDirect();
                 break;
-            case 0x0404001C: m_Assembler.MoveConstToVariable(&g_Reg->SP_SEMAPHORE_REG, "SP_SEMAPHORE_REG", 0); break;
             case 0x04080000: m_Assembler.MoveConstToVariable(&g_Reg->SP_PC_REG, "SP_PC_REG", Value & 0xFFC); break;
             default:
                 if (g_DebugSettings.breakOnUnhandledMemory)
@@ -11277,6 +11310,7 @@ void CX86RecompilerOps::SW_Register(const asmjit::x86::Gp & Reg, uint32_t VAddr)
         case 0x04040008:
         case 0x0404000C:
         case 0x04040010:
+        case 0x0404001C:
             if (PAddr == 0x04040010)
             {
                 UpdateCounters(m_RegWorkingSet, false, true, false);
@@ -11288,7 +11322,6 @@ void CX86RecompilerOps::SW_Register(const asmjit::x86::Gp & Reg, uint32_t VAddr)
             m_Assembler.CallThis((uint32_t)(MemoryHandler *)&g_MMU->m_SPRegistersHandler, (uint32_t)((long **)(MemoryHandler *)&g_MMU->m_SPRegistersHandler)[0][1], "SPRegistersHandler::Write32", 16);
             m_RegWorkingSet.AfterCallDirect();
             break;
-        case 0x0404001C: m_Assembler.MoveConstToVariable(&g_Reg->SP_SEMAPHORE_REG, "SP_SEMAPHORE_REG", 0); break;
         case 0x04080000:
             m_Assembler.MoveX86regToVariable(&g_Reg->SP_PC_REG, "SP_PC_REG", Reg);
             m_Assembler.AndConstToVariable(&g_Reg->SP_PC_REG, "SP_PC_REG", 0xFFC);
