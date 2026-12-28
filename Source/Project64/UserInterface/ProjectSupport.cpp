@@ -1,9 +1,7 @@
-#include "stdafx.h"
-
-#include <Common/md5.h>
+#include "MainWindow.h"
+#include <Project64-core/3rdParty/Zip.h>
 #include <Wininet.h>
 #include <time.h>
-#include <windows.h>
 
 #pragma comment(lib, "Wininet.lib")
 
@@ -227,7 +225,7 @@ void CProjectSupport::SaveSupportInfo(void)
 
     HKEY hKeyResults = 0;
     DWORD Disposition = 0;
-    long lResult = RegCreateKeyEx(HKEY_CURRENT_USER, L"SOFTWARE\\Project64", 0, L"", REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, nullptr, &hKeyResults, &Disposition);
+    long lResult = RegCreateKeyEx(HKEY_CURRENT_USER, L"SOFTWARE\\Project64", 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, nullptr, &hKeyResults, &Disposition);
     if (lResult == ERROR_SUCCESS)
     {
         RegSetValueEx(hKeyResults, L"user", 0, REG_BINARY, (BYTE *)OutData.data(), (uint32_t)((UINT_PTR)OutData.size()));

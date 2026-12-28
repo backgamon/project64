@@ -1,5 +1,10 @@
 #pragma once
 
+#include "MainWindow.h"
+#include <Project64-core/N64System/SystemGlobals.h>
+#include <Project64-core/Settings.h>
+#include <windows.h>
+
 class RomInformation
 {
     bool const m_DeleteRomInfo;
@@ -8,7 +13,7 @@ class RomInformation
     CN64Rom * m_pRomInfo;
     CN64Disk * m_pDiskInfo;
 
-    friend DWORD CALLBACK RomInfoProc(HWND, DWORD, WPARAM, LPARAM);
+    static DWORD CALLBACK RomInfoProc(HWND, DWORD, WPARAM, LPARAM);
 
 public:
     RomInformation(const char * RomFile);

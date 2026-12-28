@@ -1,8 +1,6 @@
-#include "stdafx.h"
-
-#include "DebuggerUI.h"
-
-#include <Project64-core/N64System/Mips/R4300iInstruction.h>
+#include "Debugger-MemoryDump.h"
+#include <Project64-core/N64System/SystemGlobals.h>
+#include <Project64/UserInterface/Notification.h>
 
 CDumpMemory::CDumpMemory(CDebuggerUI * debugger) :
     CDebugDialog<CDumpMemory>(debugger)
@@ -152,11 +150,11 @@ bool CDumpMemory::DumpMemory(LPCTSTR FileName, DumpFormat Format, DWORD StartPC,
 
         for (uint32_t pc = StartPC; pc < EndPC; pc += 4, DumpPC += 4)
         {
-            R4300iOpcode opcode;
-            m_Debugger->DebugLoad_VAddr(pc, opcode.Value);
+            uint32_t Value;
+            m_Debugger->DebugLoad_VAddr(pc, Value);
 
-            R4300iInstruction Instruction(DumpPC, opcode.Value);
-            LogFile.LogF("%X: %-15s%s\r\n", DumpPC, Instruction.Name(), Instruction.Param());
+            R4300iInstruction Instruction(DumpPC, Value);
+            LogFile.LogF("%X: %-15s%s\r\n", DumpPC, Instruction.Name().c_str(), Instruction.Param().c_str());
         }
 
         m_StartAddress.SetValue(StartPC, DisplayMode::AllHex);

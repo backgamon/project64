@@ -54,9 +54,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="stdafx.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="UserInterface\WTLControls\ModifiedEditBox.cpp">
       <Filter>Source Files\User Interface Source\WTL Controls Source</Filter>
     </ClCompile>
@@ -98,6 +95,9 @@
     </ClCompile>
     <ClCompile Include="Plugins\PluginList.cpp">
       <Filter>Source Files\Plugin Source</Filter>
+    </ClCompile>
+    <ClCompile Include="Headless.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="main.cpp">
       <Filter>Source Files</Filter>
@@ -407,9 +407,6 @@
     <ClInclude Include="N64System.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="stdafx.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Support.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -417,6 +414,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="WTLApp.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Headless.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Settings\GuiSettings.h">
@@ -492,9 +492,6 @@
       <Filter>Header Files\User Interface Headers\Debugger Headers</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\Debugger\DMALog.h">
-      <Filter>Header Files\User Interface Headers\Debugger Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="UserInterface\Debugger\OpInfo.h">
       <Filter>Header Files\User Interface Headers\Debugger Headers</Filter>
     </ClInclude>
     <ClInclude Include="UserInterface\Debugger\ScriptInstance.h">

@@ -1,7 +1,6 @@
-#include "stdafx.h"
-
 #include "ScriptAPI.h"
-#include <windows.h>
+#include <Project64-core/N64System/SystemGlobals.h>
+#include <Project64-core/Plugin.h>
 
 void ScriptAPI::Define_alert(duk_context * ctx)
 {

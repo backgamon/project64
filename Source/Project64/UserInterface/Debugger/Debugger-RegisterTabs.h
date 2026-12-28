@@ -1,6 +1,10 @@
 #pragma once
+
 #include "Breakpoints.h"
 #include "Debugger-RegisterTabData.h"
+#include <Project64/UserInterface/WTLControls/ClistCtrl/ListCtrl.h>
+#include <Project64/UserInterface/WTLControls/EditNumber32.h>
+#include <Project64/WTLApp.h>
 
 class CEditReg64 :
     public CWindowImpl<CEditReg64, CEdit>
@@ -39,7 +43,7 @@ public:
     void Attach(HWND hWndNew, CDebuggerUI * debugger);
     HWND Detach();
 
-    CWindow AddTab(char * caption, int dialogId, DLGPROC dlgProc);
+    CWindow AddTab(const char * caption, int dialogId, DLGPROC dlgProc);
     void ShowTab(int nPage);
     CRect GetPageRect();
     void RedrawCurrentTab();
@@ -94,7 +98,7 @@ private:
 
     static constexpr FieldPair SPPC = {IDC_SP_PC_LBL, IDC_SP_PC_EDIT};
 
-    static constexpr char * ExceptionCodes[] = {
+    static constexpr const char * ExceptionCodes[] = {
         "Interrupt",
         "TLB mod",
         "TLB load/fetch",

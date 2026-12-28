@@ -1,9 +1,15 @@
 #pragma once
 
+#include "DebugDialog.h"
+#include <Project64-core/N64System/N64System.h>
+#include <Project64-core/Settings.h>
+#include <Project64/UserInterface/MainWindow.h>
+#include <windows.h>
+
 typedef struct
 {
     uint32_t pc;
-    R4300iOpcode opcode;
+    R4300iInstruction opcode;
     MIPS_DWORD gpr[32];
     MIPS_DWORD gprHi;
     MIPS_DWORD gprLo;

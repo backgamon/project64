@@ -1,5 +1,11 @@
 #pragma once
 
+#include "DebugDialog.h"
+#include <Project64-core/N64System/N64System.h>
+#include <Project64-core/Settings.h>
+#include <Project64/UserInterface/MainWindow.h>
+#include <windows.h>
+
 class CSymbol;
 
 typedef enum
@@ -80,7 +86,7 @@ public:
     CPath GetSymFilePath();
     void Load();
     void Save();
-    void ParseErrorAlert(char * message, int lineNumber);
+    void ParseErrorAlert(const char * message, int lineNumber);
 
     void AddSymbol(int type, uint32_t address, const char * name, const char * description = nullptr, bool bSortAfter = true);
     void Reset();

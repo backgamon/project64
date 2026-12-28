@@ -1,11 +1,8 @@
-#include "stdafx.h"
-
 #include "TLB.h"
 #include <Project64-core/Debugger.h>
-#include <Project64-core/N64System/Mips/MemoryVirtualMem.h>
-#include <Project64-core/N64System/Mips/Register.h>
 #include <Project64-core/N64System/Recompiler/Recompiler.h>
 #include <Project64-core/N64System/SystemGlobals.h>
+#include <Project64-core/TraceModulesProject64.h>
 
 CTLB::CTLB(CMipsMemoryVM & MMU, CRegisters & Reg, CRecompiler *& Recomp) :
     m_MMU(MMU),
@@ -334,7 +331,7 @@ bool CTLB::VAddrToPAddrCached(uint64_t VAddr, uint32_t & PAddr, bool & MemoryUnu
             {
                 continue;
             }
-            if ((VAddr & 0xE000000000000000) != ((uint64_t)m_tlb[i].EntryHi.R() << 62))
+            if ((VAddr & 0xC000000000000000) != ((uint64_t)m_tlb[i].EntryHi.R() << 62))
             {
                 continue;
             }
@@ -388,7 +385,7 @@ MemorySegment CTLB::VAddrMemorySegment(uint64_t VAddr)
     {
         if ((uint64_t)((int32_t)VAddr) != VAddr)
         {
-            return MemorySegment_Unused;
+            return (VAddr & 0x80000000) != 0 ? MemorySegment_Unused : MemorySegment_Mapped;
         }
         uint32_t VAddr32 = (uint32_t)VAddr;
         if (m_PrivilegeMode == PrivilegeMode_Kernel)

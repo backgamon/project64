@@ -1,7 +1,9 @@
-#include "stdafx.h"
-
+#include "EnhancementUI.h"
+#include "Notification.h"
 #include <Project64-core/N64System/Enhancement/Enhancements.h>
-#include <Project64\UserInterface\EnhancementUI.h>
+#include <Project64-core/N64System/N64System.h>
+#include <Project64-core/N64System/SystemGlobals.h>
+#include <Project64/UserInterface/WTLControls/GetCWindowText.h>
 
 class CEditEnhancement :
     public CDialogImpl<CEditEnhancement>
@@ -375,7 +377,7 @@ void CEnhancementUI::AddCodeLayers(LPARAM Enhancement, const std::wstring & Name
         g_Notify->BreakPoint(__FILE__, __LINE__);
     }
     wcscpy(Text, Name.c_str());
-    if (wcschr(Text, L'\\') > 0)
+    if (wcschr(Text, L'\\') != nullptr)
     {
         *wcschr(Text, L'\\') = 0;
     }

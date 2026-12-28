@@ -1,5 +1,7 @@
-#include "stdafx.h"
-
+#include "Notification.h"
+#include "MainMenu.h"
+#include <Project64-core/N64System/N64System.h>
+#include <Project64-core/N64System/SystemGlobals.h>
 #include <time.h>
 
 CNotificationImp & Notify(void)
@@ -307,4 +309,8 @@ void CNotificationImp::BreakPoint(const char * FileName, int LineNumber)
             g_BaseSystem->CloseCpu();
         }
     }
+}
+
+void CNotificationImp::ISViewerOutput(const char * /*Text*/, size_t /*Length*/) const
+{
 }

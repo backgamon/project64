@@ -1,9 +1,13 @@
 #pragma once
 
+#include <Project64-core/Settings.h>
+#include <Project64/UserInterface/MainWindow.h>
+#include <windows.h>
+
 typedef struct
 {
     WORD ctrlId;
-    char * text;
+    const char * text;
 } _ToolTipMap;
 
 template <class T>
@@ -17,7 +21,7 @@ public:
     {
     }
 
-    void AddToolTip(WORD ctrlId, char * lpszText)
+    void AddToolTip(WORD ctrlId, const char * lpszText)
     {
         T * pT = static_cast<T *>(this);
 

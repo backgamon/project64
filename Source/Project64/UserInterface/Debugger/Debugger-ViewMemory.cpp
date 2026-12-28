@@ -1,12 +1,12 @@
-#include "stdafx.h"
-
-#include <Common/MemoryManagement.h>
-
-#include <UserInterface/WTLControls/HexEditCtrl.h>
-
+#include "Debugger-ViewMemory.h"
 #include "DMALog.h"
-#include "DebuggerUI.h"
+#include "Debugger-Commands.h"
+#include "Debugger-MemorySearch.h"
 #include "Symbols.h"
+#include <Project64-core/N64System/N64Rom.h>
+#include <Project64-core/N64System/N64System.h>
+#include <Project64-core/N64System/SystemGlobals.h>
+#include <Project64/UserInterface/Notification.h>
 
 CDebugMemoryView::jump_item_t CDebugMemoryView::JumpItems[] = {
     {0x80000000, 0x00000000, 0x0800000, "RDRAM"},
@@ -745,17 +745,17 @@ LRESULT CDebugMemoryView::OnHxGetByteInfo(LPNMHDR lpNMHDR)
 
     if (g_Settings->LoadBool(Debugger_SteppingOps))
     {
-        COpInfo opInfo(g_System->Opcode());
-        if (opInfo.IsStoreCommand())
+        const R4300iInstruction & Opcode = g_System->Opcode();
+        if (Opcode.IsStore())
         {
-            cpuReadWriteAddress = opInfo.GetLoadStoreAddress();
-            cpuReadWriteNumBytes = opInfo.NumBytesToStore();
+            cpuReadWriteAddress = Opcode.LoadStoreAddress(g_Reg->m_GPR);
+            cpuReadWriteNumBytes = Opcode.NumBytesToStore();
             bHaveWriteTarget = true;
         }
-        else if (opInfo.IsLoadCommand())
+        else if (Opcode.IsLoad())
         {
-            cpuReadWriteAddress = opInfo.GetLoadStoreAddress();
-            cpuReadWriteNumBytes = opInfo.NumBytesToLoad();
+            cpuReadWriteAddress = Opcode.LoadStoreAddress(g_Reg->m_GPR);
+            cpuReadWriteNumBytes = Opcode.NumBytesToLoad();
             bHaveReadTarget = true;
         }
     }

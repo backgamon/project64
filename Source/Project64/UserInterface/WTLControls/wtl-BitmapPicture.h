@@ -1,5 +1,9 @@
 #pragma once
 
+#include <Project64-core/Settings.h>
+#include <Project64/UserInterface/MainWindow.h>
+#include <windows.h>
+
 class CBitmapPicture :
     public CWindowImpl<CBitmapPicture>
 {
@@ -22,7 +26,7 @@ private:
     CBitmapPicture(const CBitmapPicture &);
     CBitmapPicture & operator=(const CBitmapPicture &);
 
-    bool CBitmapPicture::SetBitmap(HBITMAP hBitmap);
+    bool SetBitmap(HBITMAP hBitmap);
 
     int m_nResourceID;
     std::wstring m_strResourceName;

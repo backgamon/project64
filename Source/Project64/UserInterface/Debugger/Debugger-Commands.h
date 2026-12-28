@@ -1,11 +1,12 @@
 #pragma once
 
 #include "Breakpoints.h"
+#include "DebugDialog.h"
 #include "Debugger-AddBreakpoint.h"
+#include "Debugger-AddSymbol.h"
 #include "Debugger-CopyCommands.h"
 #include "Debugger-RegisterTabs.h"
-#include "OpInfo.h"
-
+#include <Project64-core/N64System/Mips/R4300iInstruction.h>
 #include <Project64/UserInterface/WTLControls/TooltipDialog.h>
 
 class CCommandList :
@@ -298,8 +299,7 @@ private:
     CEditOp m_OpEdit;
 
     uint32_t m_SelectedAddress;
-    COpInfo m_SelectedOpInfo;
-    R4300iOpcode & m_SelectedOpCode = m_SelectedOpInfo.m_OpCode;
+    R4300iInstruction m_SelectedOpCode;
 
     uint32_t m_FollowAddress;
     uint32_t m_RowHeight;

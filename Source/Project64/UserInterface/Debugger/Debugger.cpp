@@ -1,12 +1,6 @@
-#include "stdafx.h"
-
-#include "DebuggerUI.h"
-#include <Project64-core\N64System\Mips\R4300iInstruction.h>
-
 #include "CPULog.h"
 #include "DMALog.h"
-#include "Symbols.h"
-#include <sstream>
+#include "Debugger-Symbols.h"
 
 CPj64Module _Module;
 
@@ -563,11 +557,9 @@ have_bp:
 
 void CDebuggerUI::HandleCartToRamDMA(void)
 {
-    COpInfo opInfo(g_System->Opcode());
-
     uint32_t dmaRomAddr = g_Reg->PI_CART_ADDR_REG & 0x0FFFFFFF;
     uint32_t dmaRamAddr = g_Reg->PI_DRAM_ADDR_REG | 0x80000000;
-    uint32_t dmaLen = opInfo.GetStoreValueUnsigned() + 1;
+    uint32_t dmaLen = g_Reg->m_GPR[g_System->Opcode().rt].UW[0] + 1;
 
     m_DMALog->AddEntry(dmaRomAddr, dmaRamAddr, dmaLen);
     Debug_RefreshDMALogWindow();
@@ -589,13 +581,10 @@ void CDebuggerUI::CPUStepStarted()
 
     if (m_Breakpoints->NumMemLocks() > 0)
     {
-        COpInfo opInfo(g_System->Opcode());
-        bool bStoreOp = opInfo.IsStoreCommand();
-
-        if (bStoreOp)
+        const R4300iInstruction & Opcode = g_System->Opcode();
+        if (Opcode.IsStore())
         {
-            uint32_t storeAddress = bStoreOp ? opInfo.GetLoadStoreAddress() : 0;
-            if (m_Breakpoints->MemLockExists(storeAddress, opInfo.NumBytesToStore()))
+            if (m_Breakpoints->MemLockExists(Opcode.LoadStoreAddress(g_Reg->m_GPR), Opcode.NumBytesToStore()))
             {
                 // Memory is locked, skip op
                 g_Settings->SaveBool(Debugger_SkipOp, true);
@@ -608,18 +597,18 @@ void CDebuggerUI::CPUStepStarted()
     {
         JSHookCpuStepEnv hookEnv;
         hookEnv.pc = (uint32_t)g_Reg->m_PROGRAM_COUNTER;
-        hookEnv.opInfo = COpInfo(g_System->Opcode());
+        hookEnv.instruction = g_System->Opcode();
 
         if (m_ScriptSystem->HaveCpuExecCallbacks(hookEnv.pc))
         {
             m_ScriptSystem->InvokeAppCallbacks(JS_HOOK_CPU_EXEC, (void *)&hookEnv);
         }
 
-        if (hookEnv.opInfo.IsLoadCommand() && m_ScriptSystem->HaveCpuReadCallbacks(hookEnv.opInfo.GetLoadStoreAddress()))
+        if (hookEnv.instruction.IsLoad() && m_ScriptSystem->HaveCpuReadCallbacks(hookEnv.instruction.LoadStoreAddress(g_Reg->m_GPR)))
         {
             m_ScriptSystem->InvokeAppCallbacks(JS_HOOK_CPU_READ, (void *)&hookEnv);
         }
-        else if (hookEnv.opInfo.IsStoreCommand() && m_ScriptSystem->HaveCpuWriteCallbacks(hookEnv.opInfo.GetLoadStoreAddress()))
+        else if (hookEnv.instruction.IsStore() && m_ScriptSystem->HaveCpuWriteCallbacks(hookEnv.instruction.LoadStoreAddress(g_Reg->m_GPR)))
         {
             m_ScriptSystem->InvokeAppCallbacks(JS_HOOK_CPU_WRITE, (void *)&hookEnv);
         }
@@ -642,23 +631,13 @@ void CDebuggerUI::CPUStepStarted()
     {
         R4300iInstruction opInfo(g_Reg->m_PROGRAM_COUNTER, g_System->Opcode().Value);
 
-        if (m_Breakpoints->HaveAnyGPRWriteBP())
+        for (uint32_t Reg = 1; Reg < 32; Reg++)
         {
-            uint32_t nReg = opInfo.WritesGPR();
-            if (nReg != 0 && m_Breakpoints->HaveGPRWriteBP(nReg))
+            if ((m_Breakpoints->HaveGPRWriteBP(Reg) && opInfo.WritesGPR(Reg)) ||
+                (m_Breakpoints->HaveGPRReadBP(Reg) && opInfo.ReadsGPR(Reg)))
             {
                 g_Settings->SaveBool(Debugger_SteppingOps, true);
-            }
-        }
-
-        if (m_Breakpoints->HaveAnyGPRReadBP())
-        {
-            uint32_t nReg1 = 0, nReg2 = 0;
-            opInfo.ReadsGPR(nReg1, nReg2);
-
-            if ((nReg1 != 0 && m_Breakpoints->HaveGPRReadBP(nReg1)) || (nReg2 != 0 && m_Breakpoints->HaveGPRReadBP(nReg2)))
-            {
-                g_Settings->SaveBool(Debugger_SteppingOps, true);
+                break;
             }
         }
 
@@ -686,7 +665,7 @@ void CDebuggerUI::CPUStepEnded()
         return;
     }
 
-    R4300iOpcode Opcode = g_System->Opcode();
+    const R4300iInstruction & Opcode = g_System->Opcode();
     uint32_t op = Opcode.op;
     uint32_t funct = Opcode.funct;
 

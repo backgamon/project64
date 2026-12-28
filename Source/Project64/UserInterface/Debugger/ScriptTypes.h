@@ -1,9 +1,10 @@
 #include <3rdparty/duktape/duk_module_duktape.h>
 #include <3rdparty/duktape/duktape.h>
+#include <Common/StdString.h>
 #include <cstdint>
 #include <string>
 
-#include "OpInfo.h"
+#include <Project64-core/N64System/Mips/R4300iInstruction.h>
 
 #pragma once
 
@@ -147,7 +148,7 @@ struct JSAppCallback
 struct JSHookCpuStepEnv
 {
     uint32_t pc;
-    COpInfo opInfo;
+    R4300iInstruction instruction;
     int outAffectedRegIndex; // set by the condition function
 };
 

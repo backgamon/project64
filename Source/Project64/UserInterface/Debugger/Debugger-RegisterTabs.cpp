@@ -1,8 +1,8 @@
-#include "stdafx.h"
-
 #include "Debugger-RegisterTabs.h"
-#include "OpInfo.h"
-#include <Project64-core\N64System\Mips\R4300iInstruction.h>
+#include <Project64-core/N64System/N64System.h>
+#include <Project64-core/N64System/SystemGlobals.h>
+#include <Project64/UserInterface/Notification.h>
+#include <Project64/UserInterface/WTLControls/GetCWindowText.h>
 
 bool CRegisterTabs::m_bColorsEnabled = false;
 CDebuggerUI * CRegisterTabs::m_Debugger = nullptr;
@@ -508,12 +508,8 @@ INT_PTR CALLBACK CRegisterTabs::TabProcGPR(HWND hDlg, UINT msg, WPARAM wParam, L
                 return (LRESULT)GetStockObject(DC_BRUSH);
             }
 
-            uint32_t nRegRead1, nRegRead2, nRegWrite = opInfo.WritesGPR();
-
-            opInfo.ReadsGPR(nRegRead1, nRegRead2);
-
-            bOpReads = ((uint32_t)nReg == nRegRead1) || ((uint32_t)nReg == nRegRead2);
-            bOpWrites = ((uint32_t)nReg == nRegWrite);
+            bOpReads = opInfo.ReadsGPR(nReg);
+            bOpWrites = opInfo.WritesGPR(nReg);
         }
 
         if (bOpReads && bOpWrites)
@@ -714,7 +710,7 @@ CRect CRegisterTabs::GetPageRect()
     return pageRect;
 }
 
-CWindow CRegisterTabs::AddTab(char * caption, int dialogId, DLGPROC dlgProc)
+CWindow CRegisterTabs::AddTab(const char * caption, int dialogId, DLGPROC dlgProc)
 {
     AddItem(stdstr(caption).ToUTF16().c_str());
 

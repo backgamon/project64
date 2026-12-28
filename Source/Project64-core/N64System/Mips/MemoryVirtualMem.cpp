@@ -1,13 +1,10 @@
-#include "stdafx.h"
-
-#include <Common\MemoryManagement.h>
-#include <Project64-core\Debugger.h>
-#include <Project64-core\N64System\Mips\Disk.h>
-#include <Project64-core\N64System\Mips\MemoryVirtualMem.h>
-#include <Project64-core\N64System\N64Rom.h>
-#include <Project64-core\N64System\N64System.h>
-#include <Project64-core\N64System\SystemGlobals.h>
-#include <stdio.h>
+#include "MemoryVirtualMem.h"
+#include <Common/MemoryManagement.h>
+#include <Project64-core/Debugger.h>
+#include <Project64-core/N64System/N64Rom.h>
+#include <Project64-core/N64System/N64System.h>
+#include <Project64-core/N64System/SystemGlobals.h>
+#include <Project64-core/Notification.h>
 
 uint32_t CMipsMemoryVM::RegModValue;
 
@@ -1244,8 +1241,8 @@ bool CMipsMemoryVM::SH_PhysicalAddress(uint32_t PAddr, uint32_t Value)
                 }
                 m_TLB_WriteMap[(0x80000000 + PAddr) >> 12] = PAddr - (0x80000000 + PAddr);
                 m_TLB_WriteMap[(0xA0000000 + PAddr) >> 12] = PAddr - (0xA0000000 + PAddr);
-                *(uint16_t *)(m_RDRAM + (PAddr ^ 2)) = (uint16_t)Value;
             }
+            *(uint16_t *)(m_RDRAM + (PAddr ^ 2)) = (uint16_t)Value;
         }
         break;
     case 0x04000000: m_SPRegistersHandler.Write32(PAddr & ~3, Value << ((2 - (PAddr & 2)) * 8), 0xFFFFFFFF); break;
@@ -1290,8 +1287,8 @@ bool CMipsMemoryVM::SW_PhysicalAddress(uint32_t PAddr, uint32_t Value)
                 }
                 m_TLB_WriteMap[(0x80000000 + PAddr) >> 12] = PAddr - (0x80000000 + PAddr);
                 m_TLB_WriteMap[(0xA0000000 + PAddr) >> 12] = PAddr - (0xA0000000 + PAddr);
-                *(uint32_t *)(m_RDRAM + PAddr) = Value;
             }
+            *(uint32_t *)(m_RDRAM + PAddr) = Value;
         }
         break;
     case 0x03F00000: m_RDRAMRegistersHandler.Write32(PAddr, Value, 0xFFFFFFFF); break;

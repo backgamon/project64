@@ -1,4 +1,3 @@
-#include "stdafx.h"
 #if defined(__aarch64__)
 
 #include <Project64-core/N64System/Recompiler/Aarch64/Aarch64RecompilerOps.h>
@@ -877,7 +876,7 @@ PIPELINE_STAGE CAarch64RecompilerOps::GetNextStepType(void)
     return PIPELINE_STAGE_NORMAL;
 }
 
-const R4300iOpcode & CAarch64RecompilerOps::GetOpcode(void) const
+const R4300iInstruction & CAarch64RecompilerOps::GetOpcode(void) const
 {
     return m_Opcode;
 }

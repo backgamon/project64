@@ -1,15 +1,9 @@
-#include "stdafx.h"
-
+#include "CodeSection.h"
+#include "CodeBlock.h"
 #include <Project64-core/Debugger.h>
 #include <Project64-core/N64System/Mips/MemoryVirtualMem.h>
-#include <Project64-core/N64System/Mips/R4300iInstruction.h>
-#include <Project64-core/N64System/Mips/R4300iOpcode.h>
-#include <Project64-core/N64System/N64System.h>
-#include <Project64-core/N64System/Recompiler/CodeBlock.h>
-#include <Project64-core/N64System/Recompiler/CodeSection.h>
-#include <Project64-core/N64System/Recompiler/LoopAnalysis.h>
-#include <Project64-core/N64System/Recompiler/SectionInfo.h>
 #include <Project64-core/N64System/SystemGlobals.h>
+#include <Project64-core/Notification.h>
 
 CCodeSection::CCodeSection(CCodeBlock & CodeBlock, uint32_t EnterPC, uint32_t ID, bool LinkAllowed) :
     m_CodeBlock(CodeBlock),
@@ -60,10 +54,10 @@ void CCodeSection::GenerateSectionLinkage()
     // Handle permanent loop
     if (m_RecompilerOps->GetCurrentPC() == m_Jump.TargetPC && (m_Cont.FallThrough == false))
     {
-        R4300iOpcode JumpOp, DelaySlot;
-        if (g_MMU->MemoryValue32(m_RecompilerOps->GetCurrentPC(), JumpOp.Value) &&
-            g_MMU->MemoryValue32(m_RecompilerOps->GetCurrentPC() + 4, DelaySlot.Value) &&
-            !R4300iInstruction((int32_t)m_RecompilerOps->GetCurrentPC(), JumpOp.Value).DelaySlotEffectsCompare(DelaySlot.Value))
+        uint32_t JumpOp, DelaySlot;
+        if (g_MMU->MemoryValue32(m_RecompilerOps->GetCurrentPC(), JumpOp) &&
+            g_MMU->MemoryValue32(m_RecompilerOps->GetCurrentPC() + 4, DelaySlot) &&
+            !R4300iInstruction((int32_t)m_RecompilerOps->GetCurrentPC(), JumpOp).DelaySlotEffectsCompare(DelaySlot))
         {
             m_RecompilerOps->CompileInPermLoop(m_Jump.RegSet, m_RecompilerOps->GetCurrentPC());
         }
@@ -389,8 +383,7 @@ bool CCodeSection::GenerateNativeCode(uint32_t Test)
     }
 
     uint32_t ContinueSectionPC = m_ContinueSection ? m_ContinueSection->m_EnterPC : (uint32_t)-1;
-    const R4300iOpcode & Opcode = m_RecompilerOps->GetOpcode();
-    R4300iInstruction Instruction((int32_t)m_RecompilerOps->GetCurrentPC(), Opcode.Value);
+    const R4300iInstruction & Opcode = m_RecompilerOps->GetOpcode();
     do
     {
         if (m_RecompilerOps->GetCurrentPC() > m_CodeBlock.VAddrLast())
@@ -398,7 +391,7 @@ bool CCodeSection::GenerateNativeCode(uint32_t Test)
             m_CodeBlock.SetVAddrLast(m_RecompilerOps->GetCurrentPC());
         }
 
-        if (g_DebugSettings.debugging && g_DebugSettings.haveExecutionBP && Instruction.HasDelaySlot() && g_Debugger->ExecutionBP(m_RecompilerOps->GetCurrentPC() + 4))
+        if (g_DebugSettings.debugging && g_DebugSettings.haveExecutionBP && Opcode.HasDelaySlot() && g_Debugger->ExecutionBP(m_RecompilerOps->GetCurrentPC() + 4))
         {
             m_RecompilerOps->CompileExecuteDelaySlotBP();
             break;

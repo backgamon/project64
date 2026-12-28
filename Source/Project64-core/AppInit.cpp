@@ -1,18 +1,16 @@
-#include "stdafx.h"
-
+#include "Notification.h"
+#include "TraceModulesProject64.h"
+#include "Version.h"
 #include <Common/Trace.h>
 #include <Common/Util.h>
-#include <Common/path.h>
-
-#include "Settings/SettingType/SettingsType-Application.h"
 #include <Project64-core/N64System/Enhancement/Enhancements.h>
-#include <Project64-core/N64System/Mips/MemoryVirtualMem.h>
 #include <Project64-core/N64System/N64Disk.h>
 #include <Project64-core/N64System/N64Rom.h>
 #include <Project64-core/N64System/SystemGlobals.h>
 #include <Project64-core/Plugins/Plugin.h>
-#include <Project64-core/Settings/DebugSettings.h>
 #include <Project64-core/Settings/GameSettings.h>
+#include <Project64-core/Settings/LoggingSettings.h>
+#include <Project64-core/Settings/SystemSettings.h>
 
 static void FixDirectories(void);
 void SetTraceModuleNames(void);
@@ -198,6 +196,27 @@ static bool ParseCommand(int32_t argc, char ** argv)
                 return false;
             }
         }
+        else if (strcmp(argv[i], "--headless") == 0)
+        {
+            g_Settings->SaveBool(Cmd_Headless, true);
+        }
+        else if (strcmp(argv[i], "--exit-on") == 0 || strcmp(argv[i], "--timeout") == 0)
+        {
+            if (ArgsLeft < 2)
+            {
+                WriteTrace(TraceAppInit, TraceError, "Not enough parameters for '%d: %s'", i, argv[i]);
+                return false;
+            }
+            if (strcmp(argv[i], "--exit-on") == 0)
+            {
+                g_Settings->SaveString(Cmd_ExitOnText, argv[i + 1]);
+            }
+            else
+            {
+                g_Settings->SaveDword(Cmd_TimeoutSeconds, strtoul(argv[i + 1], nullptr, 10));
+            }
+            i++;
+        }
         else if (ArgsLeft == 0 && argv[i][0] != '-')
         {
             g_Settings->SaveString(Cmd_RomFile, &(argv[i][0]));
@@ -235,7 +254,8 @@ bool AppInit(CNotification * Notify, const char * BaseDirectory, int argc, char 
         }
 
 #ifdef _WIN32
-        if (g_Settings->LoadBool(Setting_CheckEmuRunning) &&
+        if (!g_Settings->LoadBool(Cmd_Headless) &&
+            g_Settings->LoadBool(Setting_CheckEmuRunning) &&
             pjutil::TerminatedExistingExe())
         {
             ShutdownSystemSettings();

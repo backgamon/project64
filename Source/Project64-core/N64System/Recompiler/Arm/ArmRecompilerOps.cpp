@@ -1,5 +1,3 @@
-#include "stdafx.h"
-
 #if defined(__arm__) || defined(_M_ARM)
 
 #include <Project64-core/N64System/Recompiler/Arm/ArmRecompilerOps.h>
@@ -878,7 +876,7 @@ PIPELINE_STAGE CArmRecompilerOps::GetNextStepType(void)
     return PIPELINE_STAGE_NORMAL;
 }
 
-const R4300iOpcode & CArmRecompilerOps::GetOpcode(void) const
+const R4300iInstruction & CArmRecompilerOps::GetOpcode(void) const
 {
     return m_Opcode;
 }

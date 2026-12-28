@@ -1,7 +1,10 @@
 #pragma once
 
 #include "../Settings/NotificationSettings.h"
+#include "MainWindow.h"
 #include <Project64-core/Notification.h>
+#include <Project64-core/Settings.h>
+#include <windows.h>
 
 class CSettings;
 
@@ -37,6 +40,8 @@ public:
     virtual bool AskYesNoQuestion(const char * Question) const;
 
     virtual void BreakPoint(const char * FileName, int32_t LineNumber);
+
+    virtual void ISViewerOutput(const char * Text, size_t Length) const;
 
     void SetWindowCaption(const wchar_t * Caption);
 

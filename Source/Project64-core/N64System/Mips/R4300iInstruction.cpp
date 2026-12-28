@@ -1,23 +1,23 @@
-#include "stdafx.h"
-
 #include "R4300iInstruction.h"
-#include <Project64-core/N64System/Mips/Register.h>
+#include "R4300iRegisterName.h"
+#include <Common/StdString.h>
 
-R4300iInstruction::R4300iInstruction(uint64_t Address, uint32_t Instruction) :
-    m_Address(Address)
+R4300iInstruction::R4300iInstruction() :
+    Value(0),
+    m_Address(0)
 {
-    m_Name[0] = '\0';
-    m_Param[0] = '\0';
-    m_Instruction.Value = Instruction;
 }
 
-R4300iInstruction & R4300iInstruction::operator=(const R4300iInstruction & Instr)
+R4300iInstruction::R4300iInstruction(uint64_t Address, uint32_t Instruction) :
+    Value(Instruction),
+    m_Address(Address)
 {
-    m_Address = Instr.m_Address;
-    m_Instruction.Value = Instr.m_Instruction.Value;
-    m_Name[0] = '\0';
-    m_Param[0] = '\0';
-    return *this;
+}
+
+void R4300iInstruction::Reset(uint64_t Address, uint32_t Instruction)
+{
+    m_Address = Address;
+    Value = Instruction;
 }
 
 const uint64_t & R4300iInstruction::Address() const
@@ -30,72 +30,65 @@ const uint32_t & R4300iInstruction::Address32() const
     return m_Address32[0];
 }
 
-const R4300iOpcode & R4300iInstruction::Opcode() const
+std::string R4300iInstruction::Name() const
 {
-    return m_Instruction;
+    std::string Name, Param;
+    DecodeName(Name, Param);
+    return Name;
 }
 
-const char * R4300iInstruction::Name()
+std::string R4300iInstruction::Param() const
 {
-    if (m_Name[0] == '\0')
-    {
-        DecodeName();
-    }
-    return m_Name;
+    std::string Name, Param;
+    DecodeName(Name, Param);
+    return Param;
 }
 
-const char * R4300iInstruction::Param()
+std::string R4300iInstruction::NameAndParam() const
 {
-    if (m_Param[0] == '\0')
-    {
-        DecodeName();
-    }
-    return m_Param;
-}
-
-std::string R4300iInstruction::NameAndParam()
-{
-    return stdstr_f("%s %s", Name(), Param());
+    std::string Name, Param;
+    DecodeName(Name, Param);
+    return Name + " " + Param;
 }
 
 bool R4300iInstruction::HasDelaySlot(void) const
 {
-    if (m_Instruction.op == R4300i_J ||
-        m_Instruction.op == R4300i_JAL ||
-        m_Instruction.op == R4300i_BEQ ||
-        m_Instruction.op == R4300i_BNE ||
-        m_Instruction.op == R4300i_BLEZ ||
-        m_Instruction.op == R4300i_BGTZ ||
-        m_Instruction.op == R4300i_BEQL ||
-        m_Instruction.op == R4300i_BNEL ||
-        m_Instruction.op == R4300i_BLEZL ||
-        m_Instruction.op == R4300i_BGTZL)
+    if (op == R4300i_J ||
+        op == R4300i_JAL ||
+        op == R4300i_BEQ ||
+        op == R4300i_BNE ||
+        op == R4300i_BLEZ ||
+        op == R4300i_BGTZ ||
+        op == R4300i_BEQL ||
+        op == R4300i_BNEL ||
+        op == R4300i_BLEZL ||
+        op == R4300i_BGTZL)
     {
         return true;
     }
-    else if (m_Instruction.op == R4300i_SPECIAL)
+    else if (op == R4300i_SPECIAL)
     {
-        if (m_Instruction.funct == R4300i_SPECIAL_JR ||
-            m_Instruction.funct == R4300i_SPECIAL_JALR)
+        if (funct == R4300i_SPECIAL_JR ||
+            funct == R4300i_SPECIAL_JALR)
         {
             return true;
         }
     }
-    else if (m_Instruction.op == R4300i_REGIMM)
+    else if (op == R4300i_REGIMM)
     {
-        if (m_Instruction.rt == R4300i_REGIMM_BLTZ ||
-            m_Instruction.rt == R4300i_REGIMM_BGEZ ||
-            m_Instruction.rt == R4300i_REGIMM_BLTZL ||
-            m_Instruction.rt == R4300i_REGIMM_BGEZL ||
-            m_Instruction.rt == R4300i_REGIMM_BLTZAL ||
-            m_Instruction.rt == R4300i_REGIMM_BGEZAL ||
-            m_Instruction.rt == R4300i_REGIMM_BLTZALL ||
-            m_Instruction.rt == R4300i_REGIMM_BGEZALL)
+        if (rt == R4300i_REGIMM_BLTZ ||
+            rt == R4300i_REGIMM_BGEZ ||
+            rt == R4300i_REGIMM_BLTZL ||
+            rt == R4300i_REGIMM_BGEZL ||
+            rt == R4300i_REGIMM_BLTZAL ||
+            rt == R4300i_REGIMM_BGEZAL ||
+            rt == R4300i_REGIMM_BLTZALL ||
+            rt == R4300i_REGIMM_BGEZALL)
         {
             return true;
         }
     }
-    else if (m_Instruction.op == R4300i_CP1 && m_Instruction.fmt == R4300i_COP1_BC)
+    else if (op == R4300i_CP1 && fmt == R4300i_COP1_BC)
     {
         return true;
     }
@@ -106,14 +99,14 @@ bool R4300iInstruction::DelaySlotEffectsCompare(uint32_t DelayInstruction) const
 {
     R4300iInstruction DelaySlot(m_Address + 4, DelayInstruction);
 
-    if (m_Instruction.op == R4300i_CP1)
+    if (op == R4300i_CP1)
     {
-        if (m_Instruction.fmt == R4300i_COP1_BC)
+        if (fmt == R4300i_COP1_BC)
         {
-            if (DelaySlot.m_Instruction.op == R4300i_CP1)
+            if (DelaySlot.op == R4300i_CP1)
             {
-                if ((DelaySlot.m_Instruction.fmt == R4300i_COP1_S && (DelaySlot.m_Instruction.funct & 0x30) == 0x30) ||
-                    (DelaySlot.m_Instruction.fmt == R4300i_COP1_D && (DelaySlot.m_Instruction.funct & 0x30) == 0x30))
+                if ((DelaySlot.fmt == R4300i_COP1_S && (DelaySlot.funct & 0x30) == 0x30) ||
+                    (DelaySlot.fmt == R4300i_COP1_D && (DelaySlot.funct & 0x30) == 0x30))
                 {
                     return true;
                 }
@@ -121,129 +114,181 @@ bool R4300iInstruction::DelaySlotEffectsCompare(uint32_t DelayInstruction) const
         }
         return false;
     }
-    uint32_t WriteReg = DelaySlot.WritesGPR(), ReadReg1 = 0, ReadReg2 = 0;
-    ReadsGPR(ReadReg1, ReadReg2);
-    if (WriteReg != 0 && (WriteReg == ReadReg1 || WriteReg == ReadReg2))
+    uint32_t WriteReg;
+    return DelaySlot.GPRWriteRegister(WriteReg) && WriteReg != 0 && ReadsGPR(WriteReg);
+}
+
+bool R4300iInstruction::ReadsGPR(uint32_t Reg) const
+{
+    uint32_t Reg1, Reg2;
+    GPRReadCount Count = GPRReadRegisters(Reg1, Reg2);
+    return (Count >= GPRReadCount::OneRegister && Reg == Reg1) || (Count == GPRReadCount::TwoRegisters && Reg == Reg2);
+}
+
+bool R4300iInstruction::WritesGPR(uint32_t Reg) const
+{
+    uint32_t WriteReg;
+    return GPRWriteRegister(WriteReg) && Reg == WriteReg;
+}
+
+bool R4300iInstruction::IsShiftByImmediate(uint32_t Funct)
+{
+    return Funct == R4300i_SPECIAL_SLL || Funct == R4300i_SPECIAL_SRL || Funct == R4300i_SPECIAL_SRA ||
+           Funct == R4300i_SPECIAL_DSLL || Funct == R4300i_SPECIAL_DSRL || Funct == R4300i_SPECIAL_DSRA ||
+           Funct == R4300i_SPECIAL_DSLL32 || Funct == R4300i_SPECIAL_DSRL32 || Funct == R4300i_SPECIAL_DSRA32;
+}
+
+bool R4300iInstruction::IsShiftByRegister(uint32_t Funct)
+{
+    return Funct == R4300i_SPECIAL_SLLV || Funct == R4300i_SPECIAL_SRLV || Funct == R4300i_SPECIAL_SRAV ||
+           Funct == R4300i_SPECIAL_DSLLV || Funct == R4300i_SPECIAL_DSRLV || Funct == R4300i_SPECIAL_DSRAV;
+}
+
+bool R4300iInstruction::IsTrapByRegister(uint32_t Funct)
+{
+    return Funct >= R4300i_SPECIAL_TGE && Funct <= R4300i_SPECIAL_TEQ || Funct == R4300i_SPECIAL_TNE;
+}
+
+bool R4300iInstruction::IsTrapByImmediate(uint32_t Rt)
+{
+    return Rt >= R4300i_REGIMM_TGEI && Rt <= R4300i_REGIMM_TEQI || Rt == R4300i_REGIMM_TNEI;
+}
+
+bool R4300iInstruction::IsRegImmBranch(uint32_t Rt)
+{
+    return Rt >= R4300i_REGIMM_BLTZ && Rt <= R4300i_REGIMM_BGEZL || Rt >= R4300i_REGIMM_BLTZAL && Rt <= R4300i_REGIMM_BGEZALL;
+}
+
+R4300iInstruction::GPRReadCount R4300iInstruction::GPRReadRegisters(uint32_t & Reg1, uint32_t & Reg2) const
+{
+    if (op == R4300i_SPECIAL)
     {
+        if (IsShiftByRegister(funct) || funct >= R4300i_SPECIAL_MULT && funct <= R4300i_SPECIAL_NOR || funct >= R4300i_SPECIAL_SLT && funct <= R4300i_SPECIAL_DSUBU || IsTrapByRegister(funct))
+        {
+            Reg1 = rs;
+            Reg2 = rt;
+            return GPRReadCount::TwoRegisters;
+        }
+
+        if (funct == R4300i_SPECIAL_MTLO || funct == R4300i_SPECIAL_MTHI || funct == R4300i_SPECIAL_JR || funct == R4300i_SPECIAL_JALR)
+        {
+            Reg1 = rs;
+            return GPRReadCount::OneRegister;
+        }
+
+        if (IsShiftByImmediate(funct))
+        {
+            Reg1 = rt;
+            return GPRReadCount::OneRegister;
+        }
+
+        return GPRReadCount::NoRegisters;
+    }
+
+    if (op >= R4300i_SB && op <= R4300i_SWR || op == R4300i_SC || op == R4300i_SCD || op == R4300i_SD || op == R4300i_BEQ || op == R4300i_BEQL || op == R4300i_BNE || op == R4300i_BNEL ||
+        op == R4300i_LWL || op == R4300i_LWR || op == R4300i_LDL || op == R4300i_LDR)
+    {
+        Reg1 = rs;
+        Reg2 = rt;
+        return GPRReadCount::TwoRegisters;
+    }
+
+    if (IsLoad() || IsStore() || op == R4300i_CACHE || op >= R4300i_BLEZ && op <= R4300i_XORI || op >= R4300i_BLEZL && op <= R4300i_DADDIU ||
+        op == R4300i_REGIMM && (IsRegImmBranch(rt) || IsTrapByImmediate(rt)))
+    {
+        Reg1 = rs;
+        return GPRReadCount::OneRegister;
+    }
+
+    if (op == R4300i_CP0 && (fmt == R4300i_COP0_MT || fmt == R4300i_COP0_DMT))
+    {
+        Reg1 = rt;
+        return GPRReadCount::OneRegister;
+    }
+
+    if (op == R4300i_CP1)
+    {
+        if (fmt == R4300i_COP1_MT || fmt == R4300i_COP1_DMT || fmt == R4300i_COP1_CT)
+        {
+            Reg1 = rt;
+            return GPRReadCount::OneRegister;
+        }
+    }
+
+    if (op == R4300i_CP2)
+    {
+        if (fmt == R4300i_COP2_MT || fmt == R4300i_COP2_DMT || fmt == R4300i_COP2_CT)
+        {
+            Reg1 = rt;
+            return GPRReadCount::OneRegister;
+        }
+    }
+
+    return GPRReadCount::NoRegisters;
+}
+
+bool R4300iInstruction::GPRWriteRegister(uint32_t & Reg) const
+{
+    if (op == R4300i_SPECIAL)
+    {
+        if (IsShiftByImmediate(funct) || IsShiftByRegister(funct) || funct >= R4300i_SPECIAL_ADD && funct <= R4300i_SPECIAL_NOR || funct >= R4300i_SPECIAL_SLT && funct <= R4300i_SPECIAL_DSUBU || funct == R4300i_SPECIAL_JALR || funct == R4300i_SPECIAL_MFLO || funct == R4300i_SPECIAL_MFHI)
+        {
+            Reg = rd;
+            return true;
+        }
+    }
+    else if (op == R4300i_REGIMM)
+    {
+        if (rt >= R4300i_REGIMM_BLTZAL && rt <= R4300i_REGIMM_BGEZALL)
+        {
+            Reg = 31; // RA
+            return true;
+        }
+    }
+    else if (op >= R4300i_DADDI && op <= R4300i_LDR || op >= R4300i_LB && op <= R4300i_LWU || op >= R4300i_ADDI && op <= R4300i_LUI || op == R4300i_LL || op == R4300i_LLD || op == R4300i_LD || op == R4300i_SC || op == R4300i_SCD)
+    {
+        Reg = rt;
+        return true;
+    }
+    else if (op == R4300i_CP0 && (fmt == R4300i_COP0_MF || fmt == R4300i_COP0_DMF))
+    {
+        Reg = rt;
+        return true;
+    }
+    else if (op == R4300i_CP1 && (fmt == R4300i_COP1_MF || fmt == R4300i_COP1_DMF || fmt == R4300i_COP1_CF))
+    {
+        Reg = rt;
+        return true;
+    }
+    else if (op == R4300i_CP2 && (fmt == R4300i_COP2_MF || fmt == R4300i_COP2_DMF || fmt == R4300i_COP2_CF))
+    {
+        Reg = rt;
+        return true;
+    }
+
+    if (op == R4300i_JAL)
+    {
+        Reg = 31; // RA
         return true;
     }
     return false;
 }
 
-void R4300iInstruction::ReadsGPR(uint32_t & Reg1, uint32_t & Reg2) const
-{
-    uint32_t op = m_Instruction.op;
-
-    if (op == R4300i_SPECIAL)
-    {
-        uint32_t fn = m_Instruction.funct;
-
-        if (fn >= R4300i_SPECIAL_SLLV && fn <= R4300i_SPECIAL_SRAV || fn >= R4300i_SPECIAL_DSLLV && fn <= R4300i_SPECIAL_DSRAV || fn >= R4300i_SPECIAL_MULT && fn <= R4300i_SPECIAL_TNE)
-        {
-            Reg1 = m_Instruction.rs;
-            Reg2 = m_Instruction.rt;
-            return;
-        }
-
-        if (fn == R4300i_SPECIAL_MTLO || fn == R4300i_SPECIAL_MTHI || fn == R4300i_SPECIAL_JR || fn == R4300i_SPECIAL_JALR)
-        {
-            Reg1 = m_Instruction.rs;
-            Reg2 = 0;
-            return;
-        }
-
-        if (fn >= R4300i_SPECIAL_SLL && fn <= R4300i_SPECIAL_SRA || fn >= R4300i_SPECIAL_DSLL && fn <= R4300i_SPECIAL_DSRA32)
-        {
-            Reg1 = m_Instruction.rt;
-            Reg2 = 0;
-            return;
-        }
-
-        Reg1 = 0;
-        Reg2 = 0;
-        return;
-    }
-
-    if (op >= R4300i_SB && op <= R4300i_SWR || op == R4300i_SC || op == R4300i_SCD || op == R4300i_SD || op == R4300i_BEQ || op == R4300i_BEQL || op == R4300i_BNE || op == R4300i_BNEL)
-    {
-        Reg1 = m_Instruction.rs;
-        Reg2 = m_Instruction.rt;
-        return;
-    }
-
-    if (op >= R4300i_BLEZL && op <= R4300i_LWU || op >= R4300i_BLEZ && op <= R4300i_XORI || op >= R4300i_CACHE && op <= R4300i_LD || op >= R4300i_SWC1 && op <= R4300i_SDC2 || op == R4300i_REGIMM)
-    {
-        Reg1 = m_Instruction.rs;
-        Reg2 = 0;
-        return;
-    }
-
-    if (op == R4300i_CP0 && m_Instruction.fmt == R4300i_COP0_MT)
-    {
-        Reg1 = m_Instruction.rt;
-        Reg2 = 0;
-        return;
-    }
-
-    if (op == R4300i_CP1)
-    {
-        if (m_Instruction.fmt == R4300i_COP1_MT || m_Instruction.fmt == R4300i_COP1_DMT || m_Instruction.fmt == R4300i_COP1_CT)
-        {
-            Reg1 = m_Instruction.rt;
-            Reg2 = 0;
-            return;
-        }
-    }
-
-    Reg1 = 0;
-    Reg2 = 0;
-}
-
-int32_t R4300iInstruction::WritesGPR(void) const
-{
-    uint32_t op = m_Instruction.op;
-    if (op == R4300i_SPECIAL)
-    {
-        uint32_t fn = m_Instruction.funct;
-        if (fn >= R4300i_SPECIAL_SLL && fn <= R4300i_SPECIAL_SRAV || fn >= R4300i_SPECIAL_DSLLV && fn <= R4300i_SPECIAL_DSRAV || fn >= R4300i_SPECIAL_DIVU && fn <= R4300i_SPECIAL_DSUBU || fn >= R4300i_SPECIAL_DSLL && fn <= R4300i_SPECIAL_DSRA32 || fn == R4300i_SPECIAL_JALR || fn == R4300i_SPECIAL_MFLO || fn == R4300i_SPECIAL_MFHI)
-        {
-            return m_Instruction.rd;
-        }
-    }
-    else if (op == R4300i_REGIMM)
-    {
-        if (op >= R4300i_REGIMM_BLTZAL && op <= R4300i_REGIMM_BGEZALL)
-        {
-            return 31; // RA
-        }
-    }
-    else if (op >= R4300i_DADDI && op <= R4300i_LWU || op >= R4300i_ADDI && op <= R4300i_LUI || op == R4300i_LL || op == R4300i_LD || (op == R4300i_CP0 && m_Instruction.fmt == R4300i_COP0_MF) || (op == R4300i_CP1 && m_Instruction.fmt == R4300i_COP1_MF) || (op == R4300i_CP1 && m_Instruction.fmt == R4300i_COP1_CF))
-    {
-        return m_Instruction.rt;
-    }
-
-    if (op == R4300i_JAL)
-    {
-        return 31; // RA
-    }
-    return -1;
-}
-
 bool R4300iInstruction::ReadsHI() const
 {
-    return (m_Instruction.op == R4300i_SPECIAL && m_Instruction.funct == R4300i_SPECIAL_MFHI);
+    return (op == R4300i_SPECIAL && funct == R4300i_SPECIAL_MFHI);
 }
 
 bool R4300iInstruction::ReadsLO() const
 {
-    return (m_Instruction.op == R4300i_SPECIAL && m_Instruction.funct == R4300i_SPECIAL_MFLO);
+    return (op == R4300i_SPECIAL && funct == R4300i_SPECIAL_MFLO);
 }
 
 bool R4300iInstruction::WritesHI() const
 {
-    if (m_Instruction.op == R4300i_SPECIAL)
+    if (op == R4300i_SPECIAL)
     {
-        if (m_Instruction.funct == R4300i_SPECIAL_MTHI || m_Instruction.funct >= R4300i_SPECIAL_MULT && m_Instruction.funct <= R4300i_SPECIAL_DDIVU)
+        if (funct == R4300i_SPECIAL_MTHI || funct >= R4300i_SPECIAL_MULT && funct <= R4300i_SPECIAL_DDIVU)
         {
             return true;
         }
@@ -253,14 +298,157 @@ bool R4300iInstruction::WritesHI() const
 
 bool R4300iInstruction::WritesLO() const
 {
-    if (m_Instruction.op == R4300i_SPECIAL)
+    if (op == R4300i_SPECIAL)
     {
-        if (m_Instruction.funct == R4300i_SPECIAL_MTLO || m_Instruction.funct >= R4300i_SPECIAL_MULT && m_Instruction.funct <= R4300i_SPECIAL_DDIVU)
+        if (funct == R4300i_SPECIAL_MTLO || funct >= R4300i_SPECIAL_MULT && funct <= R4300i_SPECIAL_DDIVU)
         {
             return true;
         }
     }
     return false;
+}
+
+bool R4300iInstruction::IsStaticJump() const
+{
+    return op == R4300i_J || op == R4300i_JAL;
+}
+
+bool R4300iInstruction::IsJump() const
+{
+    if (op == R4300i_J || op == R4300i_JAL)
+    {
+        return true;
+    }
+    if (op == R4300i_SPECIAL && (funct == R4300i_SPECIAL_JR || funct == R4300i_SPECIAL_JALR || funct == R4300i_SPECIAL_SYSCALL || funct == R4300i_SPECIAL_BREAK || IsTrapByRegister(funct)))
+    {
+        return true;
+    }
+    if (op == R4300i_REGIMM && IsTrapByImmediate(rt))
+    {
+        return true;
+    }
+    if (op == R4300i_CP0 && (rs & 0x10) != 0 && funct == R4300i_COP0_CO_ERET)
+    {
+        return true;
+    }
+    return false;
+}
+
+bool R4300iInstruction::IsJAL() const
+{
+    return op == R4300i_JAL || (op == R4300i_SPECIAL && funct == R4300i_SPECIAL_JALR);
+}
+
+bool R4300iInstruction::IsBranch() const
+{
+    if (op >= R4300i_BEQ && op <= R4300i_BGTZ || op >= R4300i_BEQL && op <= R4300i_BGTZL)
+    {
+        return true;
+    }
+    if (op == R4300i_REGIMM && IsRegImmBranch(rt))
+    {
+        return true;
+    }
+    if (op == R4300i_CP1 && fmt == R4300i_COP1_BC)
+    {
+        return true;
+    }
+    return false;
+}
+
+bool R4300iInstruction::IsNOP() const
+{
+    return Value == 0;
+}
+
+bool R4300iInstruction::IsLoadStore() const
+{
+    return IsLoad() || IsStore();
+}
+
+bool R4300iInstruction::IsLoad() const
+{
+    return op == R4300i_LDL || op == R4300i_LDR || op >= R4300i_LB && op <= R4300i_LWU || op == R4300i_LL || op == R4300i_LWC1 ||
+           op == R4300i_LLD || op == R4300i_LDC1 || op == R4300i_LD;
+}
+
+bool R4300iInstruction::IsStore() const
+{
+    return op >= R4300i_SB && op <= R4300i_SWR || op == R4300i_SC || op == R4300i_SWC1 || op == R4300i_SCD || op == R4300i_SDC1 || op == R4300i_SD;
+}
+
+bool R4300iInstruction::IsStackAlloc() const
+{
+    return IsStackShift() && signedImmediate < 0;
+}
+
+bool R4300iInstruction::IsStackFree() const
+{
+    return IsStackShift() && signedImmediate > 0;
+}
+
+bool R4300iInstruction::IsStackShift() const
+{
+    const uint32_t StackPointer = 29;
+    return (op == R4300i_ADDIU || op == R4300i_ADDI) && rt == StackPointer;
+}
+
+uint32_t R4300iInstruction::LoadStoreAddress(const MIPS_DWORD * GPR) const
+{
+    return GPR[base].UW[0] + signedOffset;
+}
+
+int R4300iInstruction::NumBytesToLoad() const
+{
+    switch (op)
+    {
+    case R4300i_LB:
+    case R4300i_LBU:
+        return 1;
+    case R4300i_LH:
+    case R4300i_LHU:
+        return 2;
+    case R4300i_LW:
+    case R4300i_LWL:
+    case R4300i_LWR:
+    case R4300i_LWU:
+    case R4300i_LL:
+    case R4300i_LWC1:
+        return 4;
+    case R4300i_LD:
+    case R4300i_LDL:
+    case R4300i_LDR:
+    case R4300i_LLD:
+    case R4300i_LDC1:
+        return 8;
+    default:
+        return 0;
+    }
+}
+
+int R4300iInstruction::NumBytesToStore() const
+{
+    switch (op)
+    {
+    case R4300i_SB:
+        return 1;
+    case R4300i_SH:
+        return 2;
+    case R4300i_SW:
+    case R4300i_SWL:
+    case R4300i_SWR:
+    case R4300i_SC:
+    case R4300i_SWC1:
+        return 4;
+    case R4300i_SD:
+    case R4300i_SDL:
+    case R4300i_SDR:
+    case R4300i_SCD:
+    case R4300i_SDC1:
+        return 8;
+    default:
+        return 0;
+    }
 }
 
 const char * R4300iInstruction::FPR_Type(uint32_t COP1OpCode)
@@ -284,871 +472,867 @@ const char * R4300iInstruction::FPR_Type(uint32_t COP1OpCode)
     return "?";
 }
 
-void R4300iInstruction::DecodeName(void)
+void R4300iInstruction::DecodeName(std::string & Name, std::string & Param) const
 {
-    switch (m_Instruction.op)
+    switch (op)
     {
     case R4300i_SPECIAL:
-        DecodeSpecialName();
+        DecodeSpecialName(Name, Param);
         break;
     case R4300i_REGIMM:
-        DecodeRegImmName();
+        DecodeRegImmName(Name, Param);
         break;
     case R4300i_J:
-        strcpy(m_Name, "J");
-        sprintf(m_Param, "0x%08X", (uint32_t)(m_Address & 0xF0000000) + (m_Instruction.target << 2));
+        Name = "J";
+        Param = stdstr_f("0x%08X", (uint32_t)(m_Address & 0xF0000000) + (target << 2));
         break;
     case R4300i_JAL:
-        strcpy(m_Name, "JAL");
-        sprintf(m_Param, "0x%08X", (uint32_t)(m_Address & 0xF0000000) + (m_Instruction.target << 2));
+        Name = "JAL";
+        Param = stdstr_f("0x%08X", (uint32_t)(m_Address & 0xF0000000) + (target << 2));
         break;
     case R4300i_BEQ:
-        if (m_Instruction.rs == 0 && m_Instruction.rt == 0)
+        if (rs == 0 && rt == 0)
         {
-            strcpy(m_Name, "B");
-            sprintf(m_Param, "0x%08X", (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "B";
+            Param = stdstr_f("0x%08X", (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
-        else if (m_Instruction.rs == 0 || m_Instruction.rt == 0)
+        else if (rs == 0 || rt == 0)
         {
-            strcpy(m_Name, "BEQZ");
-            sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs == 0 ? m_Instruction.rt : m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BEQZ";
+            Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs == 0 ? rt : rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         else
         {
-            strcpy(m_Name, "BEQ");
-            sprintf(m_Param, "%s, %s, 0x%08X", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BEQ";
+            Param = stdstr_f("%s, %s, 0x%08X", R4300iGPRName[rs], R4300iGPRName[rt], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         break;
     case R4300i_BNE:
-        if ((m_Instruction.rs == 0) ^ (m_Instruction.rt == 0))
+        if ((rs == 0) ^ (rt == 0))
         {
-            strcpy(m_Name, "BNEZ");
-            sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs == 0 ? m_Instruction.rt : m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BNEZ";
+            Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs == 0 ? rt : rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         else
         {
-            strcpy(m_Name, "BNE");
-            sprintf(m_Param, "%s, %s, 0x%08X", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BNE";
+            Param = stdstr_f("%s, %s, 0x%08X", R4300iGPRName[rs], R4300iGPRName[rt], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         break;
     case R4300i_BLEZ:
-        strcpy(m_Name, "BLEZ");
-        sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+        Name = "BLEZ";
+        Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         break;
     case R4300i_BGTZ:
-        strcpy(m_Name, "BGTZ");
-        sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+        Name = "BGTZ";
+        Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         break;
     case R4300i_ADDI:
-        strcpy(m_Name, "ADDI");
-        sprintf(m_Param, "%s, %s, 0x%04X", CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "ADDI";
+        Param = stdstr_f("%s, %s, 0x%04X", R4300iGPRName[rt], R4300iGPRName[rs], immediate);
         break;
     case R4300i_ADDIU:
         // Special case for stack
-        strcpy(m_Name, "ADDIU");
-        if (m_Instruction.rt == 29)
+        Name = "ADDIU";
+        if (rt == 29)
         {
-            short imm = (short)m_Instruction.immediate;
-            sprintf(m_Param, "%s, %s, %s0x%02X", CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs], imm < 0 ? "-" : "", abs(imm));
+            short imm = signedImmediate;
+            Param = stdstr_f("%s, %s, %s0x%02X", R4300iGPRName[rt], R4300iGPRName[rs], imm < 0 ? "-" : "", abs(imm));
         }
         else
         {
-            sprintf(m_Param, "%s, %s, 0x%04X", CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+            Param = stdstr_f("%s, %s, 0x%04X", R4300iGPRName[rt], R4300iGPRName[rs], immediate);
         }
         break;
     case R4300i_SLTI:
-        strcpy(m_Name, "SLTI");
-        sprintf(m_Param, "%s, %s, 0x%04X", CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "SLTI";
+        Param = stdstr_f("%s, %s, 0x%04X", R4300iGPRName[rt], R4300iGPRName[rs], immediate);
         break;
     case R4300i_SLTIU:
-        strcpy(m_Name, "SLTIU");
-        sprintf(m_Param, "%s, %s, 0x%04X", CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "SLTIU";
+        Param = stdstr_f("%s, %s, 0x%04X", R4300iGPRName[rt], R4300iGPRName[rs], immediate);
         break;
     case R4300i_ANDI:
-        strcpy(m_Name, "ANDI");
-        sprintf(m_Param, "%s, %s, 0x%04X", CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "ANDI";
+        Param = stdstr_f("%s, %s, 0x%04X", R4300iGPRName[rt], R4300iGPRName[rs], immediate);
         break;
     case R4300i_ORI:
-        strcpy(m_Name, "ORI");
-        sprintf(m_Param, "%s, %s, 0x%04X", CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "ORI";
+        Param = stdstr_f("%s, %s, 0x%04X", R4300iGPRName[rt], R4300iGPRName[rs], immediate);
         break;
     case R4300i_XORI:
-        strcpy(m_Name, "XORI");
-        sprintf(m_Param, "%s, %s, 0x%04X", CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "XORI";
+        Param = stdstr_f("%s, %s, 0x%04X", R4300iGPRName[rt], R4300iGPRName[rs], immediate);
         break;
     case R4300i_LUI:
-        strcpy(m_Name, "LUI");
-        sprintf(m_Param, "%s, 0x%04X", CRegName::GPR[m_Instruction.rt], m_Instruction.immediate);
+        Name = "LUI";
+        Param = stdstr_f("%s, 0x%04X", R4300iGPRName[rt], immediate);
         break;
     case R4300i_CP0:
-        switch (m_Instruction.rs)
+        switch (rs)
         {
         case R4300i_COP0_MF:
-            strcpy(m_Name, "MFC0");
-            sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rt], CRegName::Cop0[m_Instruction.rd]);
+            Name = "MFC0";
+            Param = stdstr_f("%s, %s", R4300iGPRName[rt], R4300iCop0Name[rd]);
             break;
-        case R4300i_COP1_DMF:
-            strcpy(m_Name, "DMFC0");
-            sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rt], CRegName::Cop0[m_Instruction.rd]);
+        case R4300i_COP0_DMF:
+            Name = "DMFC0";
+            Param = stdstr_f("%s, %s", R4300iGPRName[rt], R4300iCop0Name[rd]);
             break;
         case R4300i_COP0_MT:
-            strcpy(m_Name, "MTC0");
-            sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rt], CRegName::Cop0[m_Instruction.rd]);
+            Name = "MTC0";
+            Param = stdstr_f("%s, %s", R4300iGPRName[rt], R4300iCop0Name[rd]);
             break;
         case R4300i_COP0_DMT:
-            strcpy(m_Name, "DMTC0");
-            sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rt], CRegName::Cop0[m_Instruction.rd]);
+            Name = "DMTC0";
+            Param = stdstr_f("%s, %s", R4300iGPRName[rt], R4300iCop0Name[rd]);
             break;
         default:
-            if ((m_Instruction.rs & 0x10) != 0)
+            if ((rs & 0x10) != 0)
             {
-                switch (m_Instruction.funct)
+                switch (funct)
                 {
-                case R4300i_COP0_CO_TLBR: strcpy(m_Name, "TLBR"); break;
-                case R4300i_COP0_CO_TLBWI: strcpy(m_Name, "TLBWI"); break;
-                case R4300i_COP0_CO_TLBWR: strcpy(m_Name, "TLBWR"); break;
-                case R4300i_COP0_CO_TLBP: strcpy(m_Name, "TLBP"); break;
-                case R4300i_COP0_CO_ERET: strcpy(m_Name, "ERET"); break;
+                case R4300i_COP0_CO_TLBR: Name = "TLBR"; break;
+                case R4300i_COP0_CO_TLBWI: Name = "TLBWI"; break;
+                case R4300i_COP0_CO_TLBWR: Name = "TLBWR"; break;
+                case R4300i_COP0_CO_TLBP: Name = "TLBP"; break;
+                case R4300i_COP0_CO_ERET: Name = "ERET"; break;
                 default:
-                    strcpy(m_Name, "UNKNOWN");
-                    sprintf(m_Param, "0x%08X", m_Instruction.Value);
+                    Name = "UNKNOWN";
+                    Param = stdstr_f("0x%08X", Value);
                 }
             }
             else
             {
-                strcpy(m_Name, "UNKNOWN");
-                sprintf(m_Param, "0x%08X", m_Instruction.Value);
+                Name = "UNKNOWN";
+                Param = stdstr_f("0x%08X", Value);
             }
             break;
         }
         break;
     case R4300i_CP1:
-        DecodeCop1Name();
+        DecodeCop1Name(Name, Param);
         break;
     case R4300i_CP2:
-        DecodeCop2Name();
+        DecodeCop2Name(Name, Param);
         break;
     case R4300i_CP3:
-        strcpy(m_Name, "Reserved(CP3)");
-        sprintf(m_Param, "");
+        Name = "Reserved(CP3)";
         break;
     case R4300i_BEQL:
-        if (m_Instruction.rs == m_Instruction.rt)
+        if (rs == rt)
         {
-            strcpy(m_Name, "B");
-            sprintf(m_Param, "0x%08X", (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "B";
+            Param = stdstr_f("0x%08X", (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
-        else if ((m_Instruction.rs == 0) ^ (m_Instruction.rt == 0))
+        else if ((rs == 0) ^ (rt == 0))
         {
-            strcpy(m_Name, "BEQZL");
-            sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs == 0 ? m_Instruction.rt : m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BEQZL";
+            Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs == 0 ? rt : rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         else
         {
-            strcpy(m_Name, "BEQL");
-            sprintf(m_Param, "%s, %s, 0x%08X", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BEQL";
+            Param = stdstr_f("%s, %s, 0x%08X", R4300iGPRName[rs], R4300iGPRName[rt], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         break;
     case R4300i_BNEL:
-        if ((m_Instruction.rs == 0) ^ (m_Instruction.rt == 0))
+        if ((rs == 0) ^ (rt == 0))
         {
-            strcpy(m_Name, "BNEZL");
-            sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs == 0 ? m_Instruction.rt : m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BNEZL";
+            Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs == 0 ? rt : rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         else
         {
-            strcpy(m_Name, "BNEL");
-            sprintf(m_Param, "%s, %s, 0x%08X", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BNEL";
+            Param = stdstr_f("%s, %s, 0x%08X", R4300iGPRName[rs], R4300iGPRName[rt], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         break;
     case R4300i_BLEZL:
-        strcpy(m_Name, "BLEZL");
-        sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+        Name = "BLEZL";
+        Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         break;
     case R4300i_BGTZL:
-        strcpy(m_Name, "BGTZL");
-        sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+        Name = "BGTZL";
+        Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         break;
     case R4300i_DADDI:
-        strcpy(m_Name, "DADDI");
-        sprintf(m_Param, "%s, %s, 0x%04X", CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "DADDI";
+        Param = stdstr_f("%s, %s, 0x%04X", R4300iGPRName[rt], R4300iGPRName[rs], immediate);
         break;
     case R4300i_DADDIU:
-        strcpy(m_Name, "DADDIU");
-        sprintf(m_Param, "%s, %s, 0x%04X", CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "DADDIU";
+        Param = stdstr_f("%s, %s, 0x%04X", R4300iGPRName[rt], R4300iGPRName[rs], immediate);
         break;
     case R4300i_LDL:
-        strcpy(m_Name, "LDL");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LDL";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LDR:
-        strcpy(m_Name, "LDR");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LDR";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_RESERVED31:
-        strcpy(m_Name, "Reserved(31)");
-        sprintf(m_Param, "");
+        Name = "Reserved(31)";
         break;
     case R4300i_LB:
-        strcpy(m_Name, "LB");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LB";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LH:
-        strcpy(m_Name, "LH");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LH";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LWL:
-        strcpy(m_Name, "LWL");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LWL";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LW:
-        strcpy(m_Name, "LW");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LW";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LBU:
-        strcpy(m_Name, "LBU");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LBU";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LHU:
-        strcpy(m_Name, "LHU");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LHU";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LWR:
-        strcpy(m_Name, "LWR");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LWR";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LWU:
-        strcpy(m_Name, "LWU");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LWU";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SB:
-        strcpy(m_Name, "SB");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SB";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SH:
-        strcpy(m_Name, "SH");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SH";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SWL:
-        strcpy(m_Name, "SWL");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SWL";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SW:
-        strcpy(m_Name, "SW");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SW";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SDL:
-        strcpy(m_Name, "SDL");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SDL";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SDR:
-        strcpy(m_Name, "SDR");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SDR";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SWR:
-        strcpy(m_Name, "SWR");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SWR";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_CACHE:
-        strcpy(m_Name, "CACHE");
-        sprintf(m_Param, "%d, 0x%04X (%s)", m_Instruction.rt, m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "CACHE";
+        Param = stdstr_f("%d, 0x%04X (%s)", rt, offset, R4300iGPRName[base]);
         break;
     case R4300i_LL:
-        strcpy(m_Name, "LL");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LL";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LWC1:
-        strcpy(m_Name, "LWC1");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::FPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LWC1";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iFPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LLD:
-        strcpy(m_Name, "LLD");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LLD";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LDC1:
-        strcpy(m_Name, "LDC1");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::FPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LDC1";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iFPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_LD:
-        strcpy(m_Name, "LD");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "LD";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SC:
-        strcpy(m_Name, "SC");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SC";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SWC1:
-        strcpy(m_Name, "SWC1");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::FPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SWC1";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iFPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SCD:
-        strcpy(m_Name, "SCD");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SCD";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SDC1:
-        strcpy(m_Name, "SDC1");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::FPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SDC1";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iFPRName[rt], offset, R4300iGPRName[base]);
         break;
     case R4300i_SD:
-        strcpy(m_Name, "SD");
-        sprintf(m_Param, "%s, 0x%04X (%s)", CRegName::GPR[m_Instruction.rt], m_Instruction.offset, CRegName::GPR[m_Instruction.base]);
+        Name = "SD";
+        Param = stdstr_f("%s, 0x%04X (%s)", R4300iGPRName[rt], offset, R4300iGPRName[base]);
         break;
     default:
-        strcpy(m_Name, "UNKNOWN");
-        sprintf(m_Param, "0x%08X", m_Instruction.Value);
+        Name = "UNKNOWN";
+        Param = stdstr_f("0x%08X", Value);
     }
 }
 
-void R4300iInstruction::DecodeSpecialName(void)
+void R4300iInstruction::DecodeSpecialName(std::string & Name, std::string & Param) const
 {
-    switch (m_Instruction.funct)
+    switch (funct)
     {
     case R4300i_SPECIAL_SLL:
-        if (m_Instruction.Value != 0)
+        if (Value != 0)
         {
-            strcpy(m_Name, "SLL");
-            sprintf(m_Param, "%s, %s, %d", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], m_Instruction.sa);
+            Name = "SLL";
+            Param = stdstr_f("%s, %s, %d", R4300iGPRName[rd], R4300iGPRName[rt], sa);
         }
         else
         {
-            strcpy(m_Name, "NOP");
+            Name = "NOP";
         }
         break;
     case R4300i_SPECIAL_SRL:
-        strcpy(m_Name, "SRL");
-        sprintf(m_Param, "%s, %s, %d", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], m_Instruction.sa);
+        Name = "SRL";
+        Param = stdstr_f("%s, %s, %d", R4300iGPRName[rd], R4300iGPRName[rt], sa);
         break;
     case R4300i_SPECIAL_SRA:
-        strcpy(m_Name, "SRA");
-        sprintf(m_Param, "%s, %s, %d", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], m_Instruction.sa);
+        Name = "SRA";
+        Param = stdstr_f("%s, %s, %d", R4300iGPRName[rd], R4300iGPRName[rt], sa);
         break;
     case R4300i_SPECIAL_SLLV:
-        strcpy(m_Name, "SLLV");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs]);
+        Name = "SLLV";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rt], R4300iGPRName[rs]);
         break;
     case R4300i_SPECIAL_SRLV:
-        strcpy(m_Name, "SRLV");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs]);
+        Name = "SRLV";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rt], R4300iGPRName[rs]);
         break;
     case R4300i_SPECIAL_SRAV:
-        strcpy(m_Name, "SRAV");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs]);
+        Name = "SRAV";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rt], R4300iGPRName[rs]);
         break;
     case R4300i_SPECIAL_JR:
-        strcpy(m_Name, "JR");
-        sprintf(m_Param, "%s", CRegName::GPR[m_Instruction.rs]);
+        Name = "JR";
+        Param = R4300iGPRName[rs];
         break;
     case R4300i_SPECIAL_JALR:
-        strcpy(m_Name, "JALR");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs]);
+        Name = "JALR";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rd], R4300iGPRName[rs]);
         break;
     case R4300i_SPECIAL_SYSCALL:
-        strcpy(m_Name, "SYSCALL");
-        sprintf(m_Param, "0x%05X", m_Instruction.code);
+        Name = "SYSCALL";
+        Param = stdstr_f("0x%05X", code);
         break;
     case R4300i_SPECIAL_BREAK:
-        strcpy(m_Name, "BREAK");
-        sprintf(m_Param, "0x%05X", m_Instruction.code);
+        Name = "BREAK";
+        Param = stdstr_f("0x%05X", code);
         break;
     case R4300i_SPECIAL_SYNC:
-        strcpy(m_Name, "SYNC");
-        strcpy(m_Param, "");
+        Name = "SYNC";
         break;
     case R4300i_SPECIAL_MFHI:
-        strcpy(m_Name, "MFHI");
-        sprintf(m_Param, "%s", CRegName::GPR[m_Instruction.rd]);
+        Name = "MFHI";
+        Param = R4300iGPRName[rd];
         break;
     case R4300i_SPECIAL_MTHI:
-        strcpy(m_Name, "MTHI");
-        sprintf(m_Param, "%s", CRegName::GPR[m_Instruction.rs]);
+        Name = "MTHI";
+        Param = R4300iGPRName[rs];
         break;
     case R4300i_SPECIAL_MFLO:
-        strcpy(m_Name, "MFLO");
-        sprintf(m_Param, "%s", CRegName::GPR[m_Instruction.rd]);
+        Name = "MFLO";
+        Param = R4300iGPRName[rd];
         break;
     case R4300i_SPECIAL_MTLO:
-        strcpy(m_Name, "MTLO");
-        sprintf(m_Param, "%s", CRegName::GPR[m_Instruction.rs]);
+        Name = "MTLO";
+        Param = R4300iGPRName[rs];
         break;
     case R4300i_SPECIAL_DSLLV:
-        strcpy(m_Name, "DSLLV");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs]);
+        Name = "DSLLV";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rt], R4300iGPRName[rs]);
         break;
     case R4300i_SPECIAL_DSRLV:
-        strcpy(m_Name, "DSRLV");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs]);
+        Name = "DSRLV";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rt], R4300iGPRName[rs]);
         break;
     case R4300i_SPECIAL_DSRAV:
-        strcpy(m_Name, "DSRAV");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], CRegName::GPR[m_Instruction.rs]);
+        Name = "DSRAV";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rt], R4300iGPRName[rs]);
         break;
     case R4300i_SPECIAL_MULT:
-        strcpy(m_Name, "MULT");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "MULT";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_MULTU:
-        strcpy(m_Name, "MULTU");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "MULTU";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DIV:
-        strcpy(m_Name, "DIV");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "DIV";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DIVU:
-        strcpy(m_Name, "DIVU");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "DIVU";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DMULT:
-        strcpy(m_Name, "DMULT");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "DMULT";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DMULTU:
-        strcpy(m_Name, "DMULTU");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "DMULTU";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DDIV:
-        strcpy(m_Name, "DIVU");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "DDIV";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DDIVU:
-        strcpy(m_Name, "DDIVU");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "DDIVU";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_ADD:
-        strcpy(m_Name, "ADD");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "ADD";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_ADDU:
-        strcpy(m_Name, "ADDU");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "ADDU";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_SUB:
-        strcpy(m_Name, "SUB");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "SUB";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_SUBU:
-        strcpy(m_Name, "SUBU");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "SUBU";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_AND:
-        strcpy(m_Name, "AND");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "AND";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_OR:
-        strcpy(m_Name, "OR");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "OR";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_XOR:
-        strcpy(m_Name, "XOR");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "XOR";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_NOR:
-        strcpy(m_Name, "NOR");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "NOR";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_SLT:
-        strcpy(m_Name, "SLT");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "SLT";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_SLTU:
-        strcpy(m_Name, "SLTU");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "SLTU";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DADD:
-        strcpy(m_Name, "DADD");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "DADD";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DADDU:
-        strcpy(m_Name, "DADDU");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "DADDU";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DSUB:
-        strcpy(m_Name, "DSUB");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "DSUB";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DSUBU:
-        strcpy(m_Name, "DSUBU");
-        sprintf(m_Param, "%s, %s, %s", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "DSUBU";
+        Param = stdstr_f("%s, %s, %s", R4300iGPRName[rd], R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_TGE:
-        strcpy(m_Name, "TGE");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "TGE";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_TGEU:
-        strcpy(m_Name, "TGEU");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "TGEU";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_TLT:
-        strcpy(m_Name, "TLT");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "TLT";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_TLTU:
-        strcpy(m_Name, "TLTU");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "TLTU";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_TEQ:
-        strcpy(m_Name, "TEQ");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "TEQ";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_TNE:
-        strcpy(m_Name, "TNE");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rs], CRegName::GPR[m_Instruction.rt]);
+        Name = "TNE";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rs], R4300iGPRName[rt]);
         break;
     case R4300i_SPECIAL_DSLL:
-        strcpy(m_Name, "DSLL");
-        sprintf(m_Param, "%s, %s, %d", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], m_Instruction.sa);
+        Name = "DSLL";
+        Param = stdstr_f("%s, %s, %d", R4300iGPRName[rd], R4300iGPRName[rt], sa);
         break;
     case R4300i_SPECIAL_DSRL:
-        strcpy(m_Name, "DSRL");
-        sprintf(m_Param, "%s, %s, %d", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], m_Instruction.sa);
+        Name = "DSRL";
+        Param = stdstr_f("%s, %s, %d", R4300iGPRName[rd], R4300iGPRName[rt], sa);
         break;
     case R4300i_SPECIAL_DSRA:
-        strcpy(m_Name, "DSRA");
-        sprintf(m_Param, "%s, %s, %d", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], m_Instruction.sa);
+        Name = "DSRA";
+        Param = stdstr_f("%s, %s, %d", R4300iGPRName[rd], R4300iGPRName[rt], sa);
         break;
     case R4300i_SPECIAL_DSLL32:
-        strcpy(m_Name, "DSLL32");
-        sprintf(m_Param, "%s, %s, %d", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], m_Instruction.sa);
+        Name = "DSLL32";
+        Param = stdstr_f("%s, %s, %d", R4300iGPRName[rd], R4300iGPRName[rt], sa);
         break;
     case R4300i_SPECIAL_DSRL32:
-        strcpy(m_Name, "DSRL32");
-        sprintf(m_Param, "%s, %s, %d", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], m_Instruction.sa);
+        Name = "DSRL32";
+        Param = stdstr_f("%s, %s, %d", R4300iGPRName[rd], R4300iGPRName[rt], sa);
         break;
     case R4300i_SPECIAL_DSRA32:
-        strcpy(m_Name, "DSRA32");
-        sprintf(m_Param, "%s, %s, %d", CRegName::GPR[m_Instruction.rd], CRegName::GPR[m_Instruction.rt], m_Instruction.sa);
+        Name = "DSRA32";
+        Param = stdstr_f("%s, %s, %d", R4300iGPRName[rd], R4300iGPRName[rt], sa);
         break;
     default:
-        strcpy(m_Name, "UNKNOWN");
-        sprintf(m_Param, "0x%08X", m_Instruction.Value);
+        Name = "UNKNOWN";
+        Param = stdstr_f("0x%08X", Value);
     }
 }
 
-void R4300iInstruction::DecodeRegImmName(void)
+void R4300iInstruction::DecodeRegImmName(std::string & Name, std::string & Param) const
 {
-    switch (m_Instruction.rt)
+    switch (rt)
     {
     case R4300i_REGIMM_BLTZ:
-        strcpy(m_Name, "BLTZ");
-        sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+        Name = "BLTZ";
+        Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         break;
     case R4300i_REGIMM_BGEZ:
-        if (m_Instruction.rs == 0)
+        if (rs == 0)
         {
-            strcpy(m_Name, "B");
-            sprintf(m_Param, "0x%08X", (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "B";
+            Param = stdstr_f("0x%08X", (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         else
         {
-            strcpy(m_Name, "BGEZ");
-            sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BGEZ";
+            Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         break;
     case R4300i_REGIMM_BLTZL:
-        strcpy(m_Name, "BLTZL");
-        sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+        Name = "BLTZL";
+        Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         break;
     case R4300i_REGIMM_BGEZL:
-        strcpy(m_Name, "BGEZL");
-        sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+        Name = "BGEZL";
+        Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         break;
     case R4300i_REGIMM_TGEI:
-        strcpy(m_Name, "TGEI");
-        sprintf(m_Param, "%s, 0x%04X", CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "TGEI";
+        Param = stdstr_f("%s, 0x%04X", R4300iGPRName[rs], immediate);
         break;
     case R4300i_REGIMM_TGEIU:
-        strcpy(m_Name, "TGEIU");
-        sprintf(m_Param, "%s, 0x%04X", CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "TGEIU";
+        Param = stdstr_f("%s, 0x%04X", R4300iGPRName[rs], immediate);
         break;
     case R4300i_REGIMM_TLTI:
-        strcpy(m_Name, "TLTI");
-        sprintf(m_Param, "%s, 0x%04X", CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "TLTI";
+        Param = stdstr_f("%s, 0x%04X", R4300iGPRName[rs], immediate);
         break;
     case R4300i_REGIMM_TLTIU:
-        strcpy(m_Name, "TLTIU");
-        sprintf(m_Param, "%s, 0x%04X", CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "TLTIU";
+        Param = stdstr_f("%s, 0x%04X", R4300iGPRName[rs], immediate);
         break;
     case R4300i_REGIMM_TEQI:
-        strcpy(m_Name, "TEQI");
-        sprintf(m_Param, "%s, 0x%04X", CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "TEQI";
+        Param = stdstr_f("%s, 0x%04X", R4300iGPRName[rs], immediate);
         break;
     case R4300i_REGIMM_TNEI:
-        strcpy(m_Name, "TNEI");
-        sprintf(m_Param, "%s, 0x%04X", CRegName::GPR[m_Instruction.rs], m_Instruction.immediate);
+        Name = "TNEI";
+        Param = stdstr_f("%s, 0x%04X", R4300iGPRName[rs], immediate);
         break;
     case R4300i_REGIMM_BLTZAL:
-        strcpy(m_Name, "BLTZAL");
-        sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+        Name = "BLTZAL";
+        Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         break;
     case R4300i_REGIMM_BGEZAL:
-        if (m_Instruction.rs == 0)
+        if (rs == 0)
         {
-            strcpy(m_Name, "BAL");
-            sprintf(m_Param, "0x%08X", (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BAL";
+            Param = stdstr_f("0x%08X", (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         else
         {
-            strcpy(m_Name, "BGEZAL");
-            sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BGEZAL";
+            Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         }
         break;
     case R4300i_REGIMM_BLTZALL:
-        strcpy(m_Name, "BLTZALL");
-        sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+        Name = "BLTZALL";
+        Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         break;
     case R4300i_REGIMM_BGEZALL:
-        strcpy(m_Name, "BGEZALL");
-        sprintf(m_Param, "%s, 0x%08X", CRegName::GPR[m_Instruction.rs], (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+        Name = "BGEZALL";
+        Param = stdstr_f("%s, 0x%08X", R4300iGPRName[rs], (uint32_t)(m_Address + (signedOffset << 2) + 4));
         break;
     default:
-        strcpy(m_Name, "UNKNOWN");
-        sprintf(m_Param, "0x%08X", m_Instruction.Value);
+        Name = "UNKNOWN";
+        Param = stdstr_f("0x%08X", Value);
     }
 }
 
-void R4300iInstruction::DecodeCop1Name(void)
+void R4300iInstruction::DecodeCop1Name(std::string & Name, std::string & Param) const
 {
-    switch (m_Instruction.fmt)
+    switch (fmt)
     {
     case R4300i_COP1_MF:
-        strcpy(m_Name, "MFC1");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rt], CRegName::FPR[m_Instruction.fs]);
+        Name = "MFC1";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rt], R4300iFPRName[fs]);
         break;
     case R4300i_COP1_DMF:
-        strcpy(m_Name, "DMFC1");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rt], CRegName::FPR[m_Instruction.fs]);
+        Name = "DMFC1";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rt], R4300iFPRName[fs]);
         break;
     case R4300i_COP1_CF:
-        strcpy(m_Name, "CFC1");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rt], CRegName::FPR_Ctrl[m_Instruction.fs]);
+        Name = "CFC1";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rt], R4300iFPRCtrlName[fs]);
         break;
     case R4300i_COP1_MT:
-        strcpy(m_Name, "MTC1");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rt], CRegName::FPR[m_Instruction.fs]);
+        Name = "MTC1";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rt], R4300iFPRName[fs]);
         break;
     case R4300i_COP1_DMT:
-        strcpy(m_Name, "DMTC1");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rt], CRegName::FPR[m_Instruction.fs]);
+        Name = "DMTC1";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rt], R4300iFPRName[fs]);
         break;
     case R4300i_COP1_CT:
-        strcpy(m_Name, "CTC1");
-        sprintf(m_Param, "%s, %s", CRegName::GPR[m_Instruction.rt], CRegName::FPR_Ctrl[m_Instruction.fs]);
+        Name = "CTC1";
+        Param = stdstr_f("%s, %s", R4300iGPRName[rt], R4300iFPRCtrlName[fs]);
         break;
     case R4300i_COP1_BC:
-        switch (m_Instruction.ft)
+        switch (ft)
         {
         case R4300i_COP1_BC_BCF:
-            strcpy(m_Name, "BC1F");
-            sprintf(m_Param, "0x%08X", (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BC1F";
+            Param = stdstr_f("0x%08X", (uint32_t)(m_Address + (signedOffset << 2) + 4));
             break;
         case R4300i_COP1_BC_BCT:
-            strcpy(m_Name, "BC1T");
-            sprintf(m_Param, "0x%08X", (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BC1T";
+            Param = stdstr_f("0x%08X", (uint32_t)(m_Address + (signedOffset << 2) + 4));
             break;
         case R4300i_COP1_BC_BCFL:
-            strcpy(m_Name, "BC1FL");
-            sprintf(m_Param, "0x%08X", (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BC1FL";
+            Param = stdstr_f("0x%08X", (uint32_t)(m_Address + (signedOffset << 2) + 4));
             break;
         case R4300i_COP1_BC_BCTL:
-            strcpy(m_Name, "BC1TL");
-            sprintf(m_Param, "0x%08X", (uint32_t)(m_Address + ((int16_t)m_Instruction.offset << 2) + 4));
+            Name = "BC1TL";
+            Param = stdstr_f("0x%08X", (uint32_t)(m_Address + (signedOffset << 2) + 4));
             break;
         default:
-            strcpy(m_Name, "UNKNOWN COP1");
-            sprintf(m_Param, "0x%08X", m_Instruction.Value);
+            Name = "UNKNOWN COP1";
+            Param = stdstr_f("0x%08X", Value);
         }
         break;
     case R4300i_COP1_S:
     case R4300i_COP1_D:
     case R4300i_COP1_W:
     case R4300i_COP1_L:
-        switch (m_Instruction.funct)
+        switch (funct)
         {
         case R4300i_COP1_FUNCT_ADD:
-            sprintf(m_Name, "ADD.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("ADD.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s, %s", R4300iFPRName[fd], R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_SUB:
-            sprintf(m_Name, "SUB.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("SUB.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s, %s", R4300iFPRName[fd], R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_MUL:
-            sprintf(m_Name, "MUL.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("MUL.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s, %s", R4300iFPRName[fd], R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_DIV:
-            sprintf(m_Name, "DIV.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("DIV.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s, %s", R4300iFPRName[fd], R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_SQRT:
-            sprintf(m_Name, "SQRT.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("SQRT.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_ABS:
-            sprintf(m_Name, "ABS.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("ABS.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_MOV:
-            sprintf(m_Name, "MOV.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("MOV.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_NEG:
-            sprintf(m_Name, "NEG.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("NEG.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_ROUND_L:
-            sprintf(m_Name, "ROUND.L.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("ROUND.L.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_TRUNC_L:
-            sprintf(m_Name, "TRUNC.L.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("TRUNC.L.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_CEIL_L:
-            sprintf(m_Name, "CEIL.L.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("CEIL.L.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_FLOOR_L:
-            sprintf(m_Name, "FLOOR.L.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("FLOOR.L.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_ROUND_W:
-            sprintf(m_Name, "ROUND.W.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("ROUND.W.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_TRUNC_W:
-            sprintf(m_Name, "TRUNC.W.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("TRUNC.W.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_CEIL_W:
-            sprintf(m_Name, "CEIL.W.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("CEIL.W.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_FLOOR_W:
-            sprintf(m_Name, "FLOOR.W.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("FLOOR.W.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_CVT_S:
-            sprintf(m_Name, "CVT.S.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("CVT.S.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_CVT_D:
-            sprintf(m_Name, "CVT.D.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("CVT.D.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_CVT_W:
-            sprintf(m_Name, "CVT.W.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("CVT.W.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_CVT_L:
-            sprintf(m_Name, "CVT.L.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fd], CRegName::FPR[m_Instruction.fs]);
+            Name = stdstr_f("CVT.L.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fd], R4300iFPRName[fs]);
             break;
         case R4300i_COP1_FUNCT_C_F:
-            sprintf(m_Name, "C.F.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.F.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_UN:
-            sprintf(m_Name, "C.UN.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.UN.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_EQ:
-            sprintf(m_Name, "C.EQ.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.EQ.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_UEQ:
-            sprintf(m_Name, "C.UEQ.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.UEQ.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_OLT:
-            sprintf(m_Name, "C.OLT.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.OLT.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_ULT:
-            sprintf(m_Name, "C.ULT.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.ULT.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_OLE:
-            sprintf(m_Name, "C.OLE.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.OLE.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_ULE:
-            sprintf(m_Name, "C.ULE.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.ULE.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_SF:
-            sprintf(m_Name, "C.SF.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.SF.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_NGLE:
-            sprintf(m_Name, "C.NGLE.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.NGLE.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_SEQ:
-            sprintf(m_Name, "C.SEQ.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.SEQ.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_NGL:
-            sprintf(m_Name, "C.NGL.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.NGL.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_LT:
-            sprintf(m_Name, "C.LT.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.LT.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_NGE:
-            sprintf(m_Name, "C.NGE.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.NGE.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_LE:
-            sprintf(m_Name, "C.LE.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.LE.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         case R4300i_COP1_FUNCT_C_NGT:
-            sprintf(m_Name, "C.NGT.%s", FPR_Type(m_Instruction.fmt));
-            sprintf(m_Param, "%s, %s", CRegName::FPR[m_Instruction.fs], CRegName::FPR[m_Instruction.ft]);
+            Name = stdstr_f("C.NGT.%s", FPR_Type(fmt));
+            Param = stdstr_f("%s, %s", R4300iFPRName[fs], R4300iFPRName[ft]);
             break;
         default:
-            strcpy(m_Name, "UNKNOWN COP1");
-            sprintf(m_Param, "0x%08X", m_Instruction.Value);
+            Name = "UNKNOWN COP1";
+            Param = stdstr_f("0x%08X", Value);
         }
         break;
     default:
-        strcpy(m_Name, "UNKNOWN COP1");
-        sprintf(m_Param, "0x%08X", m_Instruction.Value);
+        Name = "UNKNOWN COP1";
+        Param = stdstr_f("0x%08X", Value);
     }
 }
 
-void R4300iInstruction::DecodeCop2Name(void)
+void R4300iInstruction::DecodeCop2Name(std::string & Name, std::string & Param) const
 {
-    switch (m_Instruction.fmt)
+    switch (fmt)
     {
     case R4300i_COP2_MF:
-        strcpy(m_Name, "MFC2");
-        sprintf(m_Param, "%s, R%d", CRegName::GPR[m_Instruction.rt], m_Instruction.fs);
+        Name = "MFC2";
+        Param = stdstr_f("%s, R%d", R4300iGPRName[rt], fs);
         break;
     case R4300i_COP2_DMF:
-        strcpy(m_Name, "DMFC2");
-        sprintf(m_Param, "%s, R%d", CRegName::GPR[m_Instruction.rt], m_Instruction.fs);
+        Name = "DMFC2";
+        Param = stdstr_f("%s, R%d", R4300iGPRName[rt], fs);
         break;
     case R4300i_COP2_CF:
-        strcpy(m_Name, "CFC2");
-        sprintf(m_Param, "%s, R%d", CRegName::GPR[m_Instruction.rt], m_Instruction.fs);
+        Name = "CFC2";
+        Param = stdstr_f("%s, R%d", R4300iGPRName[rt], fs);
         break;
     case R4300i_COP2_MT:
-        strcpy(m_Name, "MTC2");
-        sprintf(m_Param, "%s, R%d", CRegName::GPR[m_Instruction.rt], m_Instruction.fs);
+        Name = "MTC2";
+        Param = stdstr_f("%s, R%d", R4300iGPRName[rt], fs);
         break;
     case R4300i_COP2_DMT:
-        strcpy(m_Name, "DMTC2");
-        sprintf(m_Param, "%s, R%d", CRegName::GPR[m_Instruction.rt], m_Instruction.fs);
+        Name = "DMTC2";
+        Param = stdstr_f("%s, R%d", R4300iGPRName[rt], fs);
         break;
     case R4300i_COP2_CT:
-        strcpy(m_Name, "CTC2");
-        sprintf(m_Param, "%s, R%d", CRegName::GPR[m_Instruction.rt], m_Instruction.fs);
+        Name = "CTC2";
+        Param = stdstr_f("%s, R%d", R4300iGPRName[rt], fs);
         break;
     default:
-        strcpy(m_Name, "Reserved(CP2)");
-        strcpy(m_Param, "");
+        Name = "Reserved(CP2)";
     }
 }

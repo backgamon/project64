@@ -1,13 +1,7 @@
-#include "stdafx.h"
-
-#include <Project64-core/N64System/Mips/R4300iInstruction.h>
+#include "CodeBlock.h"
 #include <Project64-core/N64System/N64System.h>
-#include <Project64-core/N64System/Recompiler/Arm/ArmRecompilerOps.h>
-#include <Project64-core/N64System/Recompiler/CodeBlock.h>
-#include <Project64-core/N64System/Recompiler/Recompiler.h>
-#include <Project64-core/N64System/Recompiler/x86/x86RecompilerOps.h>
 #include <Project64-core/N64System/SystemGlobals.h>
-#include <string.h>
+#include <Project64-core/Notification.h>
 
 #if defined(ANDROID) && (defined(__arm__) || defined(_M_ARM))
 /* bug-fix to implement __clear_cache (missing in Android; http://code.google.com/p/android/issues/detail?id=1803) */
@@ -440,16 +434,16 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
     EndBlock = false;
     PermLoop = false;
 
-    R4300iOpcode Command;
-    if (!g_MMU->MemoryValue32(PC, Command.Value))
+    uint32_t Value;
+    if (!g_MMU->MemoryValue32(PC, Value))
     {
         g_Notify->BreakPoint(__FILE__, __LINE__);
         return false;
     }
+    R4300iInstruction Command(PC, Value);
 
 #ifdef _DEBUG
-    R4300iInstruction Instruction(PC, Command.Value);
-    Log("  0x%08X %s %s", PC, Instruction.Name(), Instruction.Param());
+    Log("  0x%08X %s %s", PC, Command.Name().c_str(), Command.Param().c_str());
 #endif
     switch (Command.op)
     {
@@ -523,20 +517,20 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
         {
         case R4300i_REGIMM_BLTZ:
         case R4300i_REGIMM_BLTZAL:
-            TargetPC = PC + ((int16_t)Command.offset << 2) + 4;
+            TargetPC = PC + (Command.signedOffset << 2) + 4;
             if (TargetPC == PC + 8)
             {
                 TargetPC = (uint32_t)-1;
             }
             else
             {
-                R4300iOpcode DelaySlot;
-                if (!g_MMU->MemoryValue32(PC + 4, DelaySlot.Value))
+                uint32_t DelaySlot;
+                if (!g_MMU->MemoryValue32(PC + 4, DelaySlot))
                 {
                     g_Notify->FatalError(GS(MSG_FAIL_LOAD_WORD));
                 }
 
-                if (TargetPC == PC && !R4300iInstruction(PC, Command.Value).DelaySlotEffectsCompare(DelaySlot.Value))
+                if (TargetPC == PC && !Command.DelaySlotEffectsCompare(DelaySlot))
                 {
                     PermLoop = true;
                 }
@@ -546,7 +540,7 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
             break;
         case R4300i_REGIMM_BGEZ:
         case R4300i_REGIMM_BGEZAL:
-            TargetPC = PC + ((int16_t)Command.offset << 2) + 4;
+            TargetPC = PC + (Command.signedOffset << 2) + 4;
             if (TargetPC == PC + 8)
             {
                 TargetPC = (uint32_t)-1;
@@ -562,12 +556,12 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
                     }
                     else
                     {
-                        R4300iOpcode DelaySlot;
-                        if (!g_MMU->MemoryValue32(PC + 4, DelaySlot.Value))
+                        uint32_t DelaySlot;
+                        if (!g_MMU->MemoryValue32(PC + 4, DelaySlot))
                         {
                             g_Notify->FatalError(GS(MSG_FAIL_LOAD_WORD));
                         }
-                        if (!R4300iInstruction(PC, Command.Value).DelaySlotEffectsCompare(DelaySlot.Value))
+                        if (!Command.DelaySlotEffectsCompare(DelaySlot))
                         {
                             PermLoop = true;
                         }
@@ -583,15 +577,15 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
         case R4300i_REGIMM_BLTZL:
         case R4300i_REGIMM_BGEZL:
         case R4300i_REGIMM_BGEZALL:
-            TargetPC = PC + ((int16_t)Command.offset << 2) + 4;
+            TargetPC = PC + (Command.signedOffset << 2) + 4;
             if (TargetPC == PC)
             {
-                R4300iOpcode DelaySlot;
-                if (!g_MMU->MemoryValue32(PC + 4, DelaySlot.Value))
+                uint32_t DelaySlot;
+                if (!g_MMU->MemoryValue32(PC + 4, DelaySlot))
                 {
                     g_Notify->FatalError(GS(MSG_FAIL_LOAD_WORD));
                 }
-                if (!R4300iInstruction(PC, Command.Value).DelaySlotEffectsCompare(DelaySlot.Value))
+                if (!Command.DelaySlotEffectsCompare(DelaySlot))
                 {
                     PermLoop = true;
                 }
@@ -630,7 +624,7 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
         IncludeDelaySlot = true;
         break;
     case R4300i_BEQ:
-        TargetPC = PC + ((int16_t)Command.offset << 2) + 4;
+        TargetPC = PC + (Command.signedOffset << 2) + 4;
         if (TargetPC == PC + 8)
         {
             TargetPC = (uint32_t)-1;
@@ -641,10 +635,10 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
             {
                 ContinuePC = PC + 8;
             }
-            R4300iOpcode DelaySlot;
+            uint32_t DelaySlot;
             if (TargetPC == PC &&
-                g_MMU->MemoryValue32(PC + 4, DelaySlot.Value) &&
-                !R4300iInstruction(PC, Command.Value).DelaySlotEffectsCompare(DelaySlot.Value))
+                g_MMU->MemoryValue32(PC + 4, DelaySlot) &&
+                !Command.DelaySlotEffectsCompare(DelaySlot))
             {
                 PermLoop = true;
             }
@@ -654,7 +648,7 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
     case R4300i_BNE:
     case R4300i_BLEZ:
     case R4300i_BGTZ:
-        TargetPC = PC + ((int16_t)Command.offset << 2) + 4;
+        TargetPC = PC + (Command.signedOffset << 2) + 4;
         if (TargetPC == PC + 8)
         {
             TargetPC = (uint32_t)-1;
@@ -663,12 +657,12 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
         {
             if (TargetPC == PC)
             {
-                R4300iOpcode DelaySlot;
-                if (!g_MMU->MemoryValue32(PC + 4, DelaySlot.Value))
+                uint32_t DelaySlot;
+                if (!g_MMU->MemoryValue32(PC + 4, DelaySlot))
                 {
                     g_Notify->FatalError(GS(MSG_FAIL_LOAD_WORD));
                 }
-                if (!R4300iInstruction(PC, Command.Value).DelaySlotEffectsCompare(DelaySlot.Value))
+                if (!Command.DelaySlotEffectsCompare(DelaySlot))
                 {
                     PermLoop = true;
                 }
@@ -730,7 +724,7 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
             {
             case R4300i_COP1_BC_BCF:
             case R4300i_COP1_BC_BCT:
-                TargetPC = PC + ((int16_t)Command.offset << 2) + 4;
+                TargetPC = PC + (Command.signedOffset << 2) + 4;
                 if (TargetPC == PC + 8)
                 {
                     TargetPC = (uint32_t)-1;
@@ -747,7 +741,7 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
                 break;
             case R4300i_COP1_BC_BCFL:
             case R4300i_COP1_BC_BCTL:
-                TargetPC = PC + ((int16_t)Command.offset << 2) + 4;
+                TargetPC = PC + (Command.signedOffset << 2) + 4;
                 if (TargetPC == PC)
                 {
                     g_Notify->BreakPoint(__FILE__, __LINE__);
@@ -807,15 +801,15 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
     case R4300i_SD:
         break;
     case R4300i_BEQL:
-        TargetPC = PC + ((int16_t)Command.offset << 2) + 4;
+        TargetPC = PC + (Command.signedOffset << 2) + 4;
         if (TargetPC == PC)
         {
-            R4300iOpcode DelaySlot;
-            if (!g_MMU->MemoryValue32(PC + 4, DelaySlot.Value))
+            uint32_t DelaySlot;
+            if (!g_MMU->MemoryValue32(PC + 4, DelaySlot))
             {
                 g_Notify->FatalError(GS(MSG_FAIL_LOAD_WORD));
             }
-            if (!R4300iInstruction(PC, Command.Value).DelaySlotEffectsCompare(DelaySlot.Value))
+            if (!Command.DelaySlotEffectsCompare(DelaySlot))
             {
                 PermLoop = true;
             }
@@ -830,16 +824,16 @@ bool CCodeBlock::AnalyzeInstruction(uint32_t PC, uint32_t & TargetPC, uint32_t &
     case R4300i_BNEL:
     case R4300i_BLEZL:
     case R4300i_BGTZL:
-        TargetPC = PC + ((int16_t)Command.offset << 2) + 4;
+        TargetPC = PC + (Command.signedOffset << 2) + 4;
         ContinuePC = PC + 8;
         if (TargetPC == PC)
         {
-            R4300iOpcode DelaySlot;
-            if (!g_MMU->MemoryValue32(PC + 4, DelaySlot.Value))
+            uint32_t DelaySlot;
+            if (!g_MMU->MemoryValue32(PC + 4, DelaySlot))
             {
                 g_Notify->FatalError(GS(MSG_FAIL_LOAD_WORD));
             }
-            if (!R4300iInstruction(PC, Command.Value).DelaySlotEffectsCompare(DelaySlot.Value))
+            if (!Command.DelaySlotEffectsCompare(DelaySlot))
             {
                 PermLoop = true;
             }
@@ -920,9 +914,9 @@ uint32_t CCodeBlock::Finilize(CRecompMemory & RecompMem)
         Log("====== Asm Code ======");
         for (uint32_t Addr = m_VAddrEnter; Addr <= m_VAddrLast; Addr += 4)
         {
-            R4300iOpcode Opcode;
-            g_MMU->MemoryValue32(Addr, Opcode.Value);
-            Log("%08X: %s", Addr, R4300iInstruction(Addr, Opcode.Value).NameAndParam().c_str());
+            uint32_t Value;
+            g_MMU->MemoryValue32(Addr, Value);
+            Log("%08X: %s", Addr, R4300iInstruction(Addr, Value).NameAndParam().c_str());
         }
         Log("====== Recompiled code ======");
         m_CodeLog += CodeLog;

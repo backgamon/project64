@@ -1,5 +1,9 @@
 #pragma once
 
+#include <Project64-core/Settings.h>
+#include <Project64/UserInterface/MainWindow.h>
+#include <windows.h>
+
 class CAddBreakpointDlg : public CDialogImpl<CAddBreakpointDlg>
 {
 public:
@@ -8,7 +12,7 @@ public:
         IDD = IDD_Debugger_AddBreakpoint
     };
 
-    INT_PTR CAddBreakpointDlg::DoModal(CDebuggerUI * debugger)
+    INT_PTR DoModal(CDebuggerUI * debugger)
     {
         m_Debugger = debugger;
         return CDialogImpl<CAddBreakpointDlg>::DoModal();

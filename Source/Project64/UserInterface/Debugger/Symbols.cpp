@@ -1,6 +1,6 @@
-#include "stdafx.h"
-
 #include "Symbols.h"
+#include <Project64/UserInterface/Notification.h>
+#include <Project64/UserInterface/WTLControls/ClistCtrl/ListCtrl.h>
 
 CSymbolTable::CSymbolTable(CDebuggerUI * debugger) :
     m_Debugger(debugger),
@@ -386,7 +386,7 @@ void CSymbolTable::GetValueString(char * dst, CSymbol * symbol)
     }
 }
 
-void CSymbolTable::ParseErrorAlert(char * message, int lineNumber)
+void CSymbolTable::ParseErrorAlert(const char * message, int lineNumber)
 {
     stdstr messageFormatted = stdstr_f("%s\nLine %d", message, lineNumber);
     MessageBox(nullptr, messageFormatted.ToUTF16().c_str(), L"Symbol parse error", MB_OK | MB_ICONWARNING);

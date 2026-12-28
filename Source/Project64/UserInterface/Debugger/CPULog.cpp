@@ -1,7 +1,5 @@
-#include "stdafx.h"
-
 #include "CPULog.h"
-#include <Project64-core/N64System/Mips/R4300iInstruction.h>
+#include <Project64-core/N64System/SystemGlobals.h>
 
 CCPULog::CCPULog(size_t size) :
     m_bMaxed(false),
@@ -167,8 +165,7 @@ void CCPULog::DumpToFile(const char * path)
     for (size_t i = 0; i < count; i++)
     {
         CPUState * state = GetEntry(i);
-        R4300iInstruction Instruction(state->pc, state->opcode.Value);
-        fprintf(fp, "%08X: %08X %s %s\n", state->pc, state->opcode.Value, Instruction.Name(), Instruction.Param());
+        fprintf(fp, "%08X: %08X %s %s\n", state->pc, state->opcode.Value, state->opcode.Name().c_str(), state->opcode.Param().c_str());
     }
 
     fclose(fp);
